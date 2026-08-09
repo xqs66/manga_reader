@@ -22,6 +22,7 @@ import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
+import 'package:manga_reader/ui/widgets/dialogs/loading_dialog.dart';
 
 class MangasPageController
     extends MangaListLayoutController<MangasPageState> {
@@ -486,30 +487,33 @@ class MangasPageController
     final path = state.currentPath;
     if (path == null) return;
 
-    if (state.toDefaultGroupOnceDelete) {
-      await _repo.resetMangasToDefaultGroup(groupName, path);
-      for (var i = 0; i < state.mangas.length; i++) {
-        if (state.mangas[i].groupName == groupName) {
-          state.mangas[i] =
-              state.mangas[i].copyWith(groupName: Constants.defaultGroupName);
+    Get.back(); // close confirm dialog
+    await runWithLoading(() async {
+      if (state.toDefaultGroupOnceDelete) {
+        await _repo.resetMangasToDefaultGroup(groupName, path);
+        for (var i = 0; i < state.mangas.length; i++) {
+          if (state.mangas[i].groupName == groupName) {
+            state.mangas[i] =
+                state.mangas[i].copyWith(groupName: Constants.defaultGroupName);
+          }
         }
+      } else {
+        final mangas = localMangaService.settingPath2Mangas[path] ?? [];
+        final toDelete =
+            mangas.where((m) => m.groupName == groupName).toList();
+        await localMangaService.deleteMangas(toDelete);
+        state.mangas.removeWhere((m) => m.groupName == groupName);
       }
-    } else {
-      final mangas = localMangaService.settingPath2Mangas[path] ?? [];
-      final toDelete = mangas.where((m) => m.groupName == groupName).toList();
-      await localMangaService.deleteMangas(toDelete);
-      state.mangas.removeWhere((m) => m.groupName == groupName);
-    }
-    final result = await _repo.removeGroup(groupName, path);
-    if (result is Err) {
-      Fluttertoast.showToast(msg: result.message);
-      return;
-    }
-    state.groups.remove(groupName);
-    if (state.currentGridGroup == groupName) state.currentGridGroup = null;
-    _syncCacheAndUpdate();
-    update([bodyId, appBarId]);
-    Get.back();
+      final result = await _repo.removeGroup(groupName, path);
+      if (result is Err) {
+        Fluttertoast.showToast(msg: result.message);
+        return;
+      }
+      state.groups.remove(groupName);
+      if (state.currentGridGroup == groupName) state.currentGridGroup = null;
+      _syncCacheAndUpdate();
+      update([bodyId, appBarId]);
+    }, message: '删除中...');
   }
 
   Future<void> refreshMangas() async {
@@ -535,14 +539,18 @@ class MangasPageController
   }
 
   Future<void> handleDeleteManga(Manga manga) async {
-    final result = await _repo.deleteManga(manga);
-    if (result is Err) {
-      Fluttertoast.showToast(msg: result.message);
-      return;
-    }
-    state.mangas.removeWhere((m) => m.id == manga.id);
-    update([bodyId]);
-    Get.back();
+    Get.back(); // close confirm dialog
+    await runWithLoading(() async {
+      final result = await _repo.deleteManga(manga);
+      if (result is Err) {
+        Fluttertoast.showToast(msg: result.message);
+        return;
+      }
+      state.mangas.removeWhere((m) => m.id == manga.id);
+      // Keep search results in sync when deleting while searching.
+      state.searchedMangas.removeWhere((m) => m.id == manga.id);
+      update([bodyId]);
+    }, message: '删除中...');
   }
 
   // ── LAN server methods ──
@@ -665,15 +673,20 @@ class MangasPageController
     final mangasToDelete = state.mangas
         .where((m) => state.selectedMangaIds.contains(m.id))
         .toList();
-    final result = await _repo.deleteMangas(mangasToDelete);
-    if (result is Err) {
-      Fluttertoast.showToast(msg: result.message);
-      return;
-    }
-    state.mangas.removeWhere((m) => state.selectedMangaIds.contains(m.id));
-    state.selectedMangaIds.clear();
-    toggleSelectMode();
-    update([bodyId]);
-    Get.back();
+    Get.back(); // close confirm dialog
+    await runWithLoading(() async {
+      final result = await _repo.deleteMangas(mangasToDelete);
+      if (result is Err) {
+        Fluttertoast.showToast(msg: result.message);
+        return;
+      }
+      state.mangas.removeWhere((m) => state.selectedMangaIds.contains(m.id));
+      // Keep search results in sync when deleting while searching.
+      state.searchedMangas
+          .removeWhere((m) => state.selectedMangaIds.contains(m.id));
+      state.selectedMangaIds.clear();
+      toggleSelectMode();
+      update([bodyId]);
+    }, message: '删除中...');
   }
 }

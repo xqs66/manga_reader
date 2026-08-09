@@ -138,18 +138,23 @@ class MergeMangasPageController
         },
       );
       Fluttertoast.showToast(msg: '合并成功');
-      _onMergeCompleted(mangas, outputManga);
+      await _onMergeCompleted(mangas, outputManga);
     } catch (e) {
       LogUtil.e('合并失败', error: e);
       Fluttertoast.showToast(msg: '合并失败');
-      _onMergeCompleted(mangas, null);
+      await _onMergeCompleted(mangas, null);
     }
   }
 
-  void _onMergeCompleted(List<Manga> selectedMangas, Manga? outputManga) {
+  Future<void> _onMergeCompleted(
+    List<Manga> selectedMangas,
+    Manga? outputManga,
+  ) async {
     if (outputManga != null) {
       if (state.deleteSourceMangas) {
-        localMangaService.deleteMangas(selectedMangas, showToast: false);
+        // Await so source deletion (files + DB rows) finishes before the
+        // dialog closes; otherwise a killed process could leave sources behind.
+        await localMangaService.deleteMangas(selectedMangas, showToast: false);
         if (pathSetting.paths.contains(state.selectedDir?.path)) {
           localMangaService.settingPath2Mangas[state.selectedDir?.path]
               ?.removeWhere((m) => selectedMangas.contains(m));

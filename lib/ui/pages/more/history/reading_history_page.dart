@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/models/manga.dart';
@@ -71,7 +72,27 @@ class ReadingHistoryPage extends StatelessWidget {
 
   Widget _buildCover(String? coverPath) {
     if (coverPath != null && File(coverPath).existsSync()) {
-      return Image.file(File(coverPath), fit: BoxFit.cover);
+      return ExtendedImage.file(
+        File(coverPath),
+        fit: BoxFit.cover,
+        width: 52,
+        height: 72,
+        cacheWidth: 150,
+        clearMemoryCacheIfFailed: true,
+        loadStateChanged: (state) {
+          return switch (state.extendedImageLoadState) {
+            LoadState.loading =>
+              Container(color: Colors.grey.shade200),
+            LoadState.completed =>
+              ExtendedRawImage(image: state.extendedImageInfo?.image, fit: BoxFit.cover),
+            LoadState.failed =>
+              Container(
+                color: Colors.grey.shade200,
+                child: Icon(Icons.broken_image_rounded, color: Colors.grey.shade400, size: 28),
+              ),
+          };
+        },
+      );
     }
     return Container(
       color: Colors.grey.shade200,

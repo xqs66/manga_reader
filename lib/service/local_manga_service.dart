@@ -635,12 +635,17 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
 
   Future<void> deleteManga(Manga manga, {bool showToast = true}) async {
     try {
-      final dir = Directory(manga.path);
-      // Delete files first; only remove the DB row once the files are gone.
-      // Otherwise a failed file delete would leave a stale DB row that loses
-      // lastRead/pageCount on the next rescan.
-      if (dir.existsSync()) {
-        await dir.delete(recursive: true);
+      final path = manga.path;
+      // Folder mangas are directories; ZIP/CBZ/EPUB mangas are single files.
+      // Delete the filesystem entry first, then the DB row, so a failed file
+      // delete keeps the row (and reading progress) intact.
+      switch (FileSystemEntity.typeSync(path)) {
+        case FileSystemEntityType.directory:
+          await Directory(path).delete(recursive: true);
+        case FileSystemEntityType.file:
+          await File(path).delete();
+        default:
+          break; // notFound/link/etc — treat as already gone
       }
       final deleted = await MangaDao.deleteManga(manga.id.value);
       if (deleted != 1) {
