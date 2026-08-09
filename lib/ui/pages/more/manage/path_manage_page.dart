@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
@@ -17,7 +18,7 @@ class _PathManagePageState extends State<PathManagePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('漫画源路径'), centerTitle: true),
+      appBar: AppBar(title: const Text(AppStrings.mangaSourcePath), centerTitle: true),
       floatingActionButton: FloatingActionButton(
         onPressed: _handleAddPath,
         child: const Icon(Icons.add_rounded),
@@ -35,7 +36,7 @@ class _PathManagePageState extends State<PathManagePage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '尚未添加任何漫画源',
+                      AppStrings.noSourcePath,
                       style: TextStyle(
                         fontSize: 16,
                         color: Colors.grey.shade500,
@@ -45,7 +46,7 @@ class _PathManagePageState extends State<PathManagePage> {
                     TextButton.icon(
                       onPressed: _handleAddPath,
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('添加路径'),
+                      label: const Text(AppStrings.addPath),
                     ),
                   ],
                 ),
@@ -87,7 +88,7 @@ class _PathManagePageState extends State<PathManagePage> {
                         style: const TextStyle(fontSize: 14),
                       ),
                       subtitle: Text(
-                        '${mangas.length} 部漫画',
+                        AppStrings.countMangaUnit(mangas.length),
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey.shade600,

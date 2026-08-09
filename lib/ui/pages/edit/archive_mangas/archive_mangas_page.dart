@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_tile_card.dart';
@@ -41,11 +42,11 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
           if (!_state.hasSelection || _state.isWorking) return const SizedBox.shrink();
           return SelectionBottomBar(
             selectedCount: _state.selectedMangas.length,
-            itemLabel: '部',
+            itemLabel: AppStrings.countUnit,
             actions: [
               SelectionAction(
                 icon: Icons.archive_rounded,
-                label: '开始归档',
+                label: AppStrings.startArchive,
                 onPressed: _showConfirmDialog,
               ),
             ],
@@ -60,7 +61,9 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
     return AppBar(
       title: GetBuilder<ArchiveMangasController>(
         id: _controller.titleId,
-        builder: (_) => Text(hasSelection ? '已选 ${_state.selectedMangas.length} 部' : '归档漫画'),
+        builder: (_) => Text(hasSelection
+            ? AppStrings.selectedMangaCount(_state.selectedMangas.length)
+            : AppStrings.archiveMangas),
       ),
       centerTitle: true,
       leading: hasSelection
@@ -75,7 +78,7 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
       child: PathSelectorTile(
         icon: Icons.folder_open_rounded,
         path: _state.selectedDir?.path,
-        hint: '选择包含漫画的目录',
+        hint: AppStrings.selectSourceDirHint,
         isSelected: _state.isDirSelected,
         onTap: () => _controller.selectDir(),
       ),
@@ -86,7 +89,7 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
     if (!_state.isDirSelected) {
       return const EmptyState(
         icon: Icons.folder_rounded,
-        title: '请先选择源目录',
+        title: AppStrings.selectSourceDirFirst,
       );
     }
     if (_state.isLoadingMangas) {
@@ -98,7 +101,7 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
     if (_state.mangas.isEmpty) {
       return const EmptyState(
         icon: Icons.auto_stories_rounded,
-        title: '该目录下未发现可归档漫画',
+        title: AppStrings.noMangaToArchive,
       );
     }
     return ListView.builder(
@@ -130,22 +133,22 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-        title: const Text('确认归档'),
+        title: const Text(AppStrings.confirmArchive),
         content: Column(
           crossAxisAlignment: .start,
           mainAxisSize: .min,
           children: [
-            Text('将 ${_state.selectedMangas.length} 部漫画打包为 ZIP，源文件将自动删除。'),
+            Text(AppStrings.confirmArchiveContent(_state.selectedMangas.length)),
             const SizedBox(height: 8),
             Text(_state.selectedDir!.path.displayPath(), style: const TextStyle(fontSize: 13, color: Color(0xFF616161))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text(AppStrings.cancel)),
           FilledButton(onPressed: () {
             Navigator.pop(ctx);
             _controller.startArchive();
-          }, child: const Text('确认归档')),
+          }, child: const Text(AppStrings.confirmArchive)),
         ],
       ),
     );

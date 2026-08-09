@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_id.dart';
@@ -39,7 +40,7 @@ class LanClientService {
 
   Future<List<Map<String, dynamic>>> fetchPaths() async {
     final (status, body) = await _get('/api/v1/paths');
-    if (status != 200) throw Exception('获取路径列表失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchPathsFailed(status));
     final json = jsonDecode(body) as Map<String, dynamic>;
     return (json['paths'] as List).cast<Map<String, dynamic>>();
   }
@@ -55,7 +56,7 @@ class LanClientService {
     final (status, body) = await _get(
       '/api/v1/mangas?path=$encoded&offset=$offset&limit=$limit',
     );
-    if (status != 200) throw Exception('获取漫画列表失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchMangasFailedStatus(status));
     final json = jsonDecode(body) as Map<String, dynamic>;
     final list = (json['mangas'] as List)
         .cast<Map<String, dynamic>>()
@@ -66,7 +67,7 @@ class LanClientService {
 
   Future<Manga> fetchMangaDetail(String mangaId) async {
     final (status, body) = await _get('/api/v1/mangas/$mangaId');
-    if (status != 200) throw Exception('获取漫画详情失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchMangaDetailFailed(status));
     final json = jsonDecode(body) as Map<String, dynamic>;
     return _deserializeManga(json);
   }
@@ -77,7 +78,7 @@ class LanClientService {
     var url = '/api/v1/mangas/$mangaId/cover';
     if (width != null) url += '?width=$width';
     final (status, body) = await _getBytes(url);
-    if (status != 200) throw Exception('获取封面失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchCoverFailed(status));
     return body;
   }
 
@@ -85,7 +86,7 @@ class LanClientService {
 
   Future<int> fetchPageCount(String mangaId) async {
     final (status, body) = await _get('/api/v1/mangas/$mangaId/pages');
-    if (status != 200) throw Exception('获取页面列表失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchPageListFailed(status));
     final json = jsonDecode(body) as Map<String, dynamic>;
     return json['pages'] as int;
   }
@@ -94,7 +95,7 @@ class LanClientService {
     final (status, body) = await _getBytes(
       '/api/v1/mangas/$mangaId/pages/$pageIndex',
     );
-    if (status != 200) throw Exception('获取页面失败: $status');
+    if (status != 200) throw Exception(AppStrings.fetchPageFailed(status));
     return body;
   }
 
@@ -109,7 +110,7 @@ class LanClientService {
       '/api/v1/mangas/$mangaId/progress',
       body: body,
     );
-    if (status != 200) throw Exception('更新阅读进度失败: $status');
+    if (status != 200) throw Exception(AppStrings.updateProgressFailed(status));
   }
 
   // ── Internal ──
@@ -171,7 +172,7 @@ class LanClientService {
       lastReadTime: json['lastReadTime'] != null
           ? DateTime.tryParse(json['lastReadTime'] as String)
           : null,
-      groupName: json['groupName'] as String? ?? '默认分组',
+      groupName: json['groupName'] as String? ?? AppStrings.defaultGroup,
       cover: LocalImage(
         url: '$baseUrl/api/v1/mangas/$id/cover?width=400',
         headers: authHeaders,

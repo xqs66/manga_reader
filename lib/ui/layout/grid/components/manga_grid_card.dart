@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/layout/grid/components/grid_cover_image.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
@@ -65,7 +66,7 @@ class MangaGridCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(color: Colors.black54, borderRadius: .circular(4)),
         child: Text(
-          '${manga.pageCount}P',
+          AppStrings.pageCountP(manga.pageCount),
           style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 import 'cache_manage_page_controller.dart';
 
@@ -13,7 +14,7 @@ class CacheManagePage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('缓存管理'),
+        title: const Text(AppStrings.cacheManage),
         centerTitle: false,
       ),
       body: GetBuilder<CacheManagePageController>(
@@ -27,8 +28,8 @@ class CacheManagePage extends StatelessWidget {
             children: [
               _buildCacheCard(
                 icon: Icons.image_rounded,
-                title: '图片缓存',
-                subtitle: 'ZIP/EPUB 漫画解压缓存',
+                title: AppStrings.imageCache,
+                subtitle: AppStrings.imageCacheSubtitle,
                 sizeBytes: state.imageCacheSizeBytes,
                 color: Colors.blue,
                 onClear: controller.clearImageCache,
@@ -36,8 +37,8 @@ class CacheManagePage extends StatelessWidget {
               const SizedBox(height: 12),
               _buildCacheCard(
                 icon: Icons.article_rounded,
-                title: '日志文件',
-                subtitle: '应用运行日志',
+                title: AppStrings.logFiles,
+                subtitle: AppStrings.logFilesSubtitle,
                 sizeBytes: state.logCacheSizeBytes,
                 color: Colors.orange,
                 onClear: controller.clearLogCache,
@@ -51,7 +52,7 @@ class CacheManagePage extends StatelessWidget {
                       ? null
                       : () => _showClearAllDialog(context, controller),
                   icon: const Icon(Icons.delete_sweep_rounded),
-                  label: const Text('清除全部缓存'),
+                  label: const Text(AppStrings.clearAllCache),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
@@ -130,7 +131,7 @@ class CacheManagePage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    child: const Text('清除', style: TextStyle(fontSize: 12)),
+                    child: const Text(AppStrings.clear, style: TextStyle(fontSize: 12)),
                   ),
                 ),
               ],
@@ -145,12 +146,12 @@ class CacheManagePage extends StatelessWidget {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('确认清除'),
-        content: const Text('将清除所有图片缓存和日志文件，确定继续？'),
+        title: const Text(AppStrings.confirmClear),
+        content: const Text(AppStrings.confirmClearAllContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: const Text(AppStrings.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -158,7 +159,7 @@ class CacheManagePage extends StatelessWidget {
               controller.clearImageCache();
               controller.clearLogCache();
             },
-            child: const Text('确定'),
+            child: const Text(AppStrings.confirm),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/models/discovered_server.dart';
 import 'package:manga_reader/service/lan_client_service.dart';
@@ -28,7 +29,7 @@ class LanDiscoveryPageController extends GetxController {
       }
     } catch (e) {
       LogUtil.e('QR scan failed', error: e);
-      Fluttertoast.showToast(msg: '无法打开相机，请尝试手动输入');
+      Fluttertoast.showToast(msg: AppStrings.cameraOpenFailed);
     }
     return null;
   }
@@ -45,11 +46,11 @@ class LanDiscoveryPageController extends GetxController {
     client.dispose();
 
     if (!ok) {
-      Fluttertoast.showToast(msg: '无法连接到 ${server.displayName}');
+      Fluttertoast.showToast(msg: AppStrings.cannotConnectServer(server.displayName));
       return false;
     }
 
-    Fluttertoast.showToast(msg: '已连接到 ${server.displayName}');
+    Fluttertoast.showToast(msg: AppStrings.connectedToServer(server.displayName));
     return true;
   }
 
@@ -59,7 +60,7 @@ class LanDiscoveryPageController extends GetxController {
     final token = state.manualToken.trim();
 
     if (host.isEmpty) {
-      Fluttertoast.showToast(msg: '请输入服务器地址');
+      Fluttertoast.showToast(msg: AppStrings.enterServerHost);
       return null;
     }
 
@@ -99,7 +100,7 @@ class _QrScannerPageState extends State<_QrScannerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('扫描二维码'), centerTitle: false),
+      appBar: AppBar(title: const Text(AppStrings.scanQrCode), centerTitle: false),
       body: MobileScanner(
         controller: widget.controller.scannerController,
         onDetect: (capture) {
@@ -115,7 +116,7 @@ class _QrScannerPageState extends State<_QrScannerPage> {
               Get.back(result: server);
             }
           } else {
-            Fluttertoast.showToast(msg: '无效的二维码，请扫描服务器页面的二维码');
+            Fluttertoast.showToast(msg: AppStrings.invalidQrCode);
           }
         },
       ),

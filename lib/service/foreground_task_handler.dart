@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 /// Callback that runs in the foreground isolate on Android/iOS.
 /// Keeps the app process alive while the LAN server is in the background.
@@ -29,8 +30,8 @@ Future<void> startForegroundNotification(String address) async {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
       channelId: 'lan_server_channel',
-      channelName: '局域网服务',
-      channelDescription: '漫画服务器运行状态通知',
+      channelName: AppStrings.lanService,
+      channelDescription: AppStrings.serverRunningNotificationChannel,
     ),
     iosNotificationOptions: const IOSNotificationOptions(),
     foregroundTaskOptions: ForegroundTaskOptions(
@@ -41,7 +42,7 @@ Future<void> startForegroundNotification(String address) async {
   );
 
   await FlutterForegroundTask.startService(
-    notificationTitle: '漫画服务器运行中',
+    notificationTitle: AppStrings.serverRunningNotification,
     notificationText: address,
     callback: lanServerForegroundTask,
   );

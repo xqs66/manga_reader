@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
@@ -120,7 +121,7 @@ class ReaderPageController extends GetxController {
       state.readInfo.images = images;
     } catch (e) {
       LogUtil.e('Failed to load images for reader', error: e);
-      Fluttertoast.showToast(msg: '图片加载失败，请返回重试');
+      Fluttertoast.showToast(msg: AppStrings.imageLoadFailedRetry);
     }
     update([loadingImagesId, imageListId, pageListId]);
   }
@@ -487,18 +488,21 @@ class ReaderPageController extends GetxController {
     return Get.dialog(
       barrierDismissible: true,
       AlertDialog(
-        title: const Text('删除图片'),
+        title: const Text(AppStrings.deleteImage),
         content: Text(localMangaService.isZipFile(state.readInfo.mangaInfo.path)
-            ? '确定要从压缩包中删除该图片吗？'
-            : '确定要删除该图片吗？'),
+            ? AppStrings.confirmDeleteZipImage
+            : AppStrings.confirmDeleteImage),
         actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text(AppStrings.cancel),
+          ),
           TextButton(
             onPressed: () async {
               await deleteImage(index);
               Get.back();
             },
-            child: const Text('确定'),
+            child: const Text(AppStrings.confirm),
           ),
         ],
       ),
@@ -534,7 +538,7 @@ class ReaderPageController extends GetxController {
       final repo = Get.find<MangaRepository>();
       final result = await repo.deleteImage(image);
       if (result is Err) {
-        Fluttertoast.showToast(msg: '删除失败');
+        Fluttertoast.showToast(msg: AppStrings.deleteFailed);
         return;
       }
     }

@@ -5,6 +5,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
@@ -110,8 +111,8 @@ class MangasPage extends StatefulWidget
               isInGroup
                   ? state.currentGridGroup!
                   : state.isAtRoot
-                  ? '书架'
-                  : state.currentPath?.displayPath() ?? '书架',
+                  ? AppStrings.bookshelf
+                  : state.currentPath?.displayPath() ?? AppStrings.bookshelf,
               overflow: .ellipsis,
             ),
           ),
@@ -132,7 +133,7 @@ class MangasPage extends StatefulWidget
             builder: (_) => IconButton(
               onPressed: () => SortSheet.show(context, controller),
               icon: const Icon(Icons.sort_rounded),
-              tooltip: '排序',
+              tooltip: AppStrings.sort,
             ),
           ),
         ],
@@ -218,8 +219,8 @@ class MangasPage extends StatefulWidget
   Widget _buildEmptyContent() {
     return const EmptyState(
       icon: Icons.folder_open_rounded,
-      title: '未发现漫画',
-      subtitle: '请先在设置中添加漫画源路径',
+      title: AppStrings.noMangaFound,
+      subtitle: AppStrings.noMangaFoundSubtitle,
     );
   }
 
@@ -235,8 +236,8 @@ class MangasPage extends StatefulWidget
         children: [
           const Expanded(child: EmptyState(
             icon: Icons.wifi_find_rounded,
-            title: '书架为空',
-            subtitle: '添加本地漫画源路径或连接局域网服务器',
+            title: AppStrings.bookshelfEmpty,
+            subtitle: AppStrings.bookshelfEmptySubtitle,
           )),
           _buildAddServerButton(),
           const SizedBox(height: 40),
@@ -248,12 +249,12 @@ class MangasPage extends StatefulWidget
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       children: [
         if (hasLocal) ...[
-          _buildSectionHeader('本机'),
+          _buildSectionHeader(AppStrings.local),
           ...localPaths.map((path) => _buildLocalPathCard(path)),
         ],
         if (hasLan) ...[
           const SizedBox(height: 12),
-          _buildSectionHeader('局域网'),
+          _buildSectionHeader(AppStrings.lan),
           ...servers.map((s) => _buildServerCard(s)),
         ],
         const SizedBox(height: 8),
@@ -331,13 +332,13 @@ class MangasPage extends StatefulWidget
         subtitle: Text(
           connected
               ? '${server.host}:${server.port}'
-              : '${server.host}:${server.port} · 未连接',
+              : AppStrings.serverSubtitle(server.host, server.port),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
         trailing: !connected
             ? TextButton(
                 onPressed: () => controller.tryConnectServer(server),
-                child: const Text('连接'),
+                child: const Text(AppStrings.connect),
               )
             : null,
         shape: RoundedRectangleBorder(borderRadius: .circular(12)),
@@ -353,7 +354,7 @@ class MangasPage extends StatefulWidget
       title: server.displayName,
       actions: [
         StyledAction(
-          label: '删除服务器',
+          label: AppStrings.deleteServer,
           isDestructive: true,
           onPressed: () => _confirmDeleteServer(server),
         ),
@@ -363,8 +364,8 @@ class MangasPage extends StatefulWidget
 
   void _confirmDeleteServer(DiscoveredServer server) {
     Get.dialog(CommonDialog(
-      title: '删除服务器',
-      content: Text('确定要删除"${server.displayName}"吗？'),
+      title: AppStrings.deleteServer,
+      content: Text(AppStrings.confirmDeleteServer(server.displayName)),
       onConfirm: () {
         controller.removeConnectedServer(server);
         Get.back();
@@ -376,7 +377,7 @@ class MangasPage extends StatefulWidget
     return TextButton.icon(
       onPressed: () => controller.openAddServer(),
       icon: const Icon(Icons.add_rounded, size: 20),
-      label: const Text('添加服务器'),
+      label: const Text(AppStrings.addServer),
       style: TextButton.styleFrom(
         foregroundColor: Colors.grey.shade600,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -387,7 +388,7 @@ class MangasPage extends StatefulWidget
   @override
   Widget buildSearchResults() {
     if (state.searchedMangas.isEmpty) {
-      return const EmptyState(icon: Icons.search_off_rounded, title: '无搜索结果');
+      return const EmptyState(icon: Icons.search_off_rounded, title: AppStrings.noSearchResult);
     }
     if (readSetting.bookshelfLayout.value == BookshelfLayout.grid) {
       return buildMangaGridView();
@@ -467,14 +468,14 @@ class MangasPage extends StatefulWidget
           SlidableAction(
             onPressed: (_) => FileUtil.copyMangaName(manga.title),
             icon: Icons.copy_rounded,
-            label: '复制',
+            label: AppStrings.copy,
           ),
           if (!state.isRemotePath)
             SlidableAction(
               onPressed: (_) => Get.dialog(_buildDeleteMangaDialog(manga)),
               foregroundColor: Colors.red,
               icon: Icons.delete_rounded,
-              label: '删除',
+              label: AppStrings.delete,
             ),
         ],
       ),
@@ -536,15 +537,15 @@ class MangasPage extends StatefulWidget
         if (!state.isAtRoot && state.currentGridGroup == null && !isRemote)
           StyledPopupItem(
             value: 'new_group',
-            label: '新建分组',
+            label: AppStrings.createGroup,
             icon: Icons.create_new_folder_rounded,
             onSelected: (_) => Get.dialog(_buildNewGroupDialog()),
           ),
         StyledPopupItem(
           value: 'toggle_layout',
           label: readSetting.bookshelfLayout.value == BookshelfLayout.list
-              ? '切换为网格'
-              : '切换为列表',
+              ? AppStrings.switchToGrid
+              : AppStrings.switchToList,
           icon: readSetting.bookshelfLayout.value == BookshelfLayout.list
               ? Icons.grid_view_rounded
               : Icons.view_list_rounded,
@@ -553,21 +554,21 @@ class MangasPage extends StatefulWidget
         if (!state.isAtRoot)
           StyledPopupItem(
             value: 'continue_last',
-            label: '继续上次阅读',
+            label: AppStrings.continueFromLastRead,
             icon: Icons.history_rounded,
             onSelected: (_) => controller.openLastReadManga(),
           ),
         if (!state.isAtRoot)
           StyledPopupItem(
             value: 'random',
-            label: '打开随机一本',
+            label: AppStrings.openRandomManga,
             icon: Icons.shuffle_rounded,
             onSelected: (_) => controller.openRandomManga(),
           ),
         if (!isRemote)
           StyledPopupItem(
             value: 'refresh',
-            label: '刷新',
+            label: AppStrings.refresh,
             icon: Icons.refresh_rounded,
             onSelected: (_) => controller.refreshMangas(),
           ),
@@ -613,10 +614,10 @@ class MangasPage extends StatefulWidget
               if (!isRemote)
                 _buildBottomAction(
                   icon: Icons.drive_file_move_rounded,
-                  label: '移动',
+                  label: AppStrings.move,
                   onPressed: () {
                     if (state.selectedMangaIds.isEmpty) {
-                      Fluttertoast.showToast(msg: '请先选择漫画');
+                      Fluttertoast.showToast(msg: AppStrings.selectMangaFirst);
                       return;
                     }
                     Get.dialog(_buildMoveGroupDialog());
@@ -625,11 +626,11 @@ class MangasPage extends StatefulWidget
               if (!isRemote)
                 _buildBottomAction(
                   icon: Icons.delete_rounded,
-                  label: '删除',
+                  label: AppStrings.delete,
                   color: Colors.red,
                   onPressed: () {
                     if (state.selectedMangaIds.isEmpty) {
-                      Fluttertoast.showToast(msg: '请先选择漫画');
+                      Fluttertoast.showToast(msg: AppStrings.selectMangaFirst);
                       return;
                     }
                     Get.dialog(_buildDeleteMangasDialog());
@@ -660,11 +661,11 @@ class MangasPage extends StatefulWidget
   Widget _buildNewGroupDialog() {
     final tc = TextEditingController();
     return CommonDialog(
-      title: '新建分组',
+      title: AppStrings.createGroup,
       content: TextField(
         autofocus: true,
         controller: tc,
-        decoration: const InputDecoration(hintText: '请输入分组名称'),
+        decoration: const InputDecoration(hintText: AppStrings.enterGroupName),
       ),
       onConfirm: () => controller.handleAddGroup(tc.text.trim()),
     );
@@ -672,7 +673,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildMoveGroupDialog() {
     return SelectDialog(
-      title: '移动到分组',
+      title: AppStrings.moveToGroup,
       items: state.groups,
       onConfirm: (i) => controller.handleMoveMangasToGroup(state.groups[i]),
     );
@@ -680,16 +681,17 @@ class MangasPage extends StatefulWidget
 
   Widget _buildDeleteMangaDialog(Manga manga) {
     return CommonDialog(
-      title: '删除漫画',
-      content: Text('确定要删除《${manga.title}》吗？'),
+      title: AppStrings.deleteManga,
+      content: Text(AppStrings.confirmDeleteManga(manga.title)),
       onConfirm: () => controller.handleDeleteManga(manga),
     );
   }
 
   Widget _buildDeleteMangasDialog() {
     return CommonDialog(
-      title: '批量删除',
-      content: Text('确定要删除已选的 ${state.selectedMangaIds.length} 部漫画吗？'),
+      title: AppStrings.batchDelete,
+      content: Text(
+          AppStrings.confirmDeleteSelected(state.selectedMangaIds.length)),
       onConfirm: controller.handleDeleteMangas,
     );
   }
@@ -699,18 +701,18 @@ class MangasPage extends StatefulWidget
       id: controller.deleteGroupDialogId,
       builder: (_) {
         return CommonDialog(
-          title: '删除分组"$groupName"',
+          title: AppStrings.deleteGroupConfirm(groupName),
           content: Column(
             crossAxisAlignment: .start,
             mainAxisSize: .min,
             children: [
-              const Text('请选择对该分组下漫画的处理方式：').size(15),
+              const Text(AppStrings.groupMangasActionHint).size(15),
               const SizedBox(height: 8),
               CheckboxListTile(
                 value: state.toDefaultGroupOnceDelete,
                 onChanged: (v) =>
                     controller.handleChangeDeleteGroupOption(v ?? false),
-                title: const Text('移动至默认分组'),
+                title: const Text(AppStrings.moveToDefaultGroup),
                 contentPadding: .zero,
                 horizontalTitleGap: 0,
                 controlAffinity: .leading,
@@ -720,8 +722,8 @@ class MangasPage extends StatefulWidget
                 value: state.deleteOnceGroupDeleted,
                 onChanged: (v) =>
                     controller.handleChangeDeleteGroupOption(!(v ?? false)),
-                title: const Text('同时删除分组下漫画'),
-                subtitle: const Text('此操作不可恢复'),
+                title: const Text(AppStrings.alsoDeleteMangasInGroup),
+                subtitle: const Text(AppStrings.irreversible),
                 contentPadding: .zero,
                 horizontalTitleGap: 0,
                 controlAffinity: .leading,

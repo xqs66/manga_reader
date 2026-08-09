@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/widget_ext.dart';
 import 'package:manga_reader/ui/widgets/loading_widget.dart';
 
@@ -141,7 +142,7 @@ class MangaListTileCard extends StatelessWidget {
           children: [
             Icon(Icons.image_rounded, size: 13, color: Colors.grey.shade500),
             const SizedBox(width: 3),
-            Text('${manga.pageCount}P', style: UiConfig.listTileSubtitleStyle),
+            Text(AppStrings.pageCountP(manga.pageCount), style: UiConfig.listTileSubtitleStyle),
           ],
         ),
         Text(

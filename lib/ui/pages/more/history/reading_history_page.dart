@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 
@@ -18,7 +19,7 @@ class ReadingHistoryPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('阅读历史'),
+        title: const Text(AppStrings.readingHistory),
         centerTitle: false,
       ),
       body: GetBuilder<ReadingHistoryPageController>(
@@ -30,8 +31,8 @@ class ReadingHistoryPage extends StatelessWidget {
           if (state.historyItems.isEmpty) {
             return const EmptyState(
               icon: Icons.history_rounded,
-              title: '暂无阅读记录',
-              subtitle: '开始阅读你的第一本漫画吧',
+              title: AppStrings.noHistory,
+              subtitle: AppStrings.noHistorySubtitle,
             );
           }
           return ListView.builder(
@@ -104,6 +105,6 @@ class ReadingHistoryPage extends StatelessWidget {
     final timeStr = manga.lastReadTime != null
         ? '${manga.lastReadTime!.year}-${manga.lastReadTime!.month.toString().padLeft(2, '0')}-${manga.lastReadTime!.day.toString().padLeft(2, '0')} ${manga.lastReadTime!.hour.toString().padLeft(2, '0')}:${manga.lastReadTime!.minute.toString().padLeft(2, '0')}'
         : '';
-    return '上次阅读: $timeStr  ·  进度: ${manga.lastReadPage}/${manga.pageCount} 页';
+    return AppStrings.historySubtitle(timeStr, manga.lastReadPage, manga.pageCount);
   }
 }

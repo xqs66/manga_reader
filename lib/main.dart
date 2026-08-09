@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/theme_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/error/error_handler.dart';
 import 'package:manga_reader/routes/app_route_observer.dart';
 import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
@@ -125,11 +126,11 @@ class MyApp extends StatelessWidget {
               Icon(Icons.error_outline_rounded,
                   size: 48, color: isDark ? Colors.red.shade300 : Colors.red.shade400),
               const SizedBox(height: 16),
-              Text('页面加载异常',
+              Text(AppStrings.pageLoadError,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white70 : Colors.black87)),
               const SizedBox(height: 8),
-              Text('请尝试返回上一页或重启应用',
+              Text(AppStrings.tryBackOrRestart,
                   style: TextStyle(fontSize: 14, color: isDark ? Colors.white38 : Colors.black45)),
               if (kDebugMode) ...[
                 const SizedBox(height: 16),

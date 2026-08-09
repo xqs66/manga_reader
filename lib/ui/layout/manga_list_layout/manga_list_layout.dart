@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
@@ -20,7 +21,7 @@ mixin MangaListLayout<C extends MangaListLayoutController,
       onChanged: controller.handleSearch,
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
-        hintText: '搜索漫画...',
+        hintText: AppStrings.searchHint,
         hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
         contentPadding: .symmetric(vertical: 8),
         suffixIcon: state.searchTextController.text.isNotEmpty
@@ -55,7 +56,7 @@ mixin MangaListLayout<C extends MangaListLayoutController,
     if (state.searchedMangas.isEmpty) {
       return const EmptyState(
         icon: Icons.search_off_rounded,
-        title: '无搜索结果',
+        title: AppStrings.noSearchResult,
       );
     }
     if (readSetting.bookshelfLayout.value == BookshelfLayout.grid) {

@@ -1,5 +1,6 @@
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/read_info.dart';
@@ -48,7 +49,7 @@ class ReadingHistoryPageController extends GetxController {
     // reader can load images from disk.
     final real = _findReal(manga);
     if (real == null) {
-      Fluttertoast.showToast(msg: '漫画文件不存在，可能已被移动或删除');
+      Fluttertoast.showToast(msg: AppStrings.mangaMissing);
       return;
     }
 

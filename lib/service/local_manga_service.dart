@@ -13,6 +13,7 @@ import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
 import 'package:manga_reader/service/path_service.dart';
 import 'package:manga_reader/settings/path_setting.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/file_system_entity_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
@@ -464,7 +465,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         }
         onProgress?.call(i + 1, mangas.length);
       } catch (e) {
-        LogUtil.e('归档失败: ${manga.title}', error: e);
+        LogUtil.e(AppStrings.archiveFail(manga.title), error: e);
       }
     }
     return successCount;
@@ -649,15 +650,15 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       }
       final deleted = await MangaDao.deleteManga(manga.id.value);
       if (deleted != 1) {
-        if (showToast) Fluttertoast.showToast(msg: '删除漫画：${manga.title}失败');
+        if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteMangaFail(manga.title));
         return;
       }
       if (showToast) {
-        Fluttertoast.showToast(msg: '已删除漫画：${manga.title}');
+        Fluttertoast.showToast(msg: AppStrings.mangaDeleted(manga.title));
       }
     } catch (e) {
-      LogUtil.e('删除漫画：${manga.title}失败', error: e);
-      if (showToast) Fluttertoast.showToast(msg: '删除漫画：${manga.title}失败');
+      LogUtil.e(AppStrings.deleteMangaFail(manga.title), error: e);
+      if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteMangaFail(manga.title));
     }
   }
 
@@ -665,16 +666,16 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     await Future.wait(
       mangas.map((m) => deleteManga(m, showToast: false)),
     );
-    if (showToast) Fluttertoast.showToast(msg: '删除成功');
+    if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteSuccess);
   }
 
   Future<void> deleteImage(LocalImage image) async {
     try {
       await FileUtil.deleteFile(File(image.path!));
-      Fluttertoast.showToast(msg: '删除成功');
+      Fluttertoast.showToast(msg: AppStrings.deleteSuccess);
     } catch (e) {
-      LogUtil.e('删除图片失败', error: e);
-      Fluttertoast.showToast(msg: '删除图片失败');
+      LogUtil.e(AppStrings.deleteImageFailed, error: e);
+      Fluttertoast.showToast(msg: AppStrings.deleteImageFailed);
     }
   }
 
@@ -690,7 +691,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       final toKeep = archive.files.where((f) => f.name != entryName).toList();
 
       if (toKeep.length == archive.files.length) {
-        Fluttertoast.showToast(msg: '未找到该图片');
+        Fluttertoast.showToast(msg: AppStrings.imageNotFound);
         return;
       }
 
@@ -712,10 +713,10 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       );
       if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);
 
-      Fluttertoast.showToast(msg: '删除成功');
+      Fluttertoast.showToast(msg: AppStrings.deleteSuccess);
     } catch (e) {
-      LogUtil.e('删除ZIP图片失败', error: e);
-      Fluttertoast.showToast(msg: '删除失败');
+      LogUtil.e(AppStrings.deleteZipImageFailed, error: e);
+      Fluttertoast.showToast(msg: AppStrings.deleteFailed);
       rethrow;
     }
   }

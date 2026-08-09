@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout.dart';
 import 'package:manga_reader/settings/read_setting.dart';
@@ -66,8 +67,8 @@ class MergeMangasPage extends StatelessWidget
         id: controller.titleId,
         builder: (_) => Text(
           state.hasSelectedManga
-              ? '已选 ${state.selectedMangas.length} 部'
-              : '合并漫画为合集',
+              ? AppStrings.selectedMangaCount(state.selectedMangas.length)
+              : AppStrings.mergeMangas,
         ),
       ),
       centerTitle: false,
@@ -93,8 +94,8 @@ class MergeMangasPage extends StatelessWidget
                 : Icons.grid_view_rounded,
           ),
           tooltip: readSetting.bookshelfLayout.value == BookshelfLayout.grid
-              ? '切换为列表'
-              : '切换为网格',
+              ? AppStrings.switchToList
+              : AppStrings.switchToGrid,
         ),
       ],
     );
@@ -200,9 +201,9 @@ class MergeMangasPage extends StatelessWidget
             id: controller.selectDirId,
             builder: (_) => PathSelectorTile(
               icon: Icons.folder_open_rounded,
-              label: '源目录',
+              label: AppStrings.sourceDir,
               path: state.selectedDir?.path,
-              hint: '选择包含漫画的目录',
+              hint: AppStrings.selectSourceDirHint,
               isSelected: state.isDirSelected,
               onTap: () => controller.selectDir(),
             ),
@@ -212,9 +213,9 @@ class MergeMangasPage extends StatelessWidget
             id: controller.selectOutputDirId,
             builder: (_) => PathSelectorTile(
               icon: Icons.folder_rounded,
-              label: '输出目录',
+              label: AppStrings.outputDir,
               path: state.outputDir?.path,
-              hint: '选择合集保存的目录',
+              hint: AppStrings.selectOutputDirHint,
               isSelected: state.isOutputDirSelected,
               onTap: () => controller.selectOutputDir(),
             ),
@@ -228,7 +229,7 @@ class MergeMangasPage extends StatelessWidget
 
   Widget _buildContentArea() {
     if (!state.isDirSelected) {
-      return const EmptyState(icon: Icons.folder_rounded, title: '请先选择源目录');
+      return const EmptyState(icon: Icons.folder_rounded, title: AppStrings.selectSourceDirFirst);
     }
     if (state.isLoadingMangas) {
       return const Center(child: CircularProgressIndicator());
@@ -236,7 +237,7 @@ class MergeMangasPage extends StatelessWidget
     if (state.mangas.isEmpty) {
       return const EmptyState(
         icon: Icons.auto_stories_rounded,
-        title: '该目录下未发现漫画',
+        title: AppStrings.noMangaInDir,
       );
     }
     if (readSetting.bookshelfLayout.value == BookshelfLayout.grid) {
@@ -297,7 +298,7 @@ class MergeMangasPage extends StatelessWidget
               children: [
                 Expanded(
                   child: Text(
-                    '已选 ${state.selectedMangas.length} 部漫画',
+                    AppStrings.selectedMangaCountUnit(state.selectedMangas.length),
                     style: const TextStyle(fontSize: 14),
                   ),
                 ),
@@ -307,7 +308,7 @@ class MergeMangasPage extends StatelessWidget
                     barrierDismissible: false,
                   ),
                   icon: const Icon(Icons.merge_rounded, size: 20),
-                  label: const Text('开始合并'),
+                  label: const Text(AppStrings.startMerge),
                 ),
               ],
             ),
@@ -324,7 +325,7 @@ class MergeMangasPage extends StatelessWidget
       id: controller.mergeStartDialogId,
       builder: (_) {
         return CommonDialog(
-          title: '新建合集',
+          title: AppStrings.newCollection,
           content: Column(
             crossAxisAlignment: .start,
             mainAxisSize: .min,
@@ -333,7 +334,7 @@ class MergeMangasPage extends StatelessWidget
                 autofocus: true,
                 controller: state.targetDirNameController,
                 decoration: const InputDecoration(
-                  hintText: '请输入合集名称',
+                  hintText: AppStrings.enterCollectionName,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -341,7 +342,7 @@ class MergeMangasPage extends StatelessWidget
               CheckboxListTile(
                 value: state.outputAsZip,
                 onChanged: controller.handleToggleOutputAsZip,
-                title: const Text('输出为 ZIP 压缩包'),
+                title: const Text(AppStrings.outputAsZip),
                 contentPadding: .zero,
                 horizontalTitleGap: 0,
                 controlAffinity: .leading,
@@ -350,8 +351,8 @@ class MergeMangasPage extends StatelessWidget
               CheckboxListTile(
                 value: state.deleteSourceMangas,
                 onChanged: controller.handleToggleDeleteSource,
-                title: const Text('合并后删除原漫画'),
-                subtitle: const Text('此操作不可恢复'),
+                title: const Text(AppStrings.deleteSourceAfterMerge),
+                subtitle: const Text(AppStrings.irreversible),
                 contentPadding: .zero,
                 horizontalTitleGap: 0,
                 controlAffinity: .leading,

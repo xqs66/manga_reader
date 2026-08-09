@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'lan_server_page_controller.dart';
@@ -20,7 +21,7 @@ class LanServerPage extends StatelessWidget {
       builder: (_) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('局域网服务'),
+            title: const Text(AppStrings.lanService),
             centerTitle: false,
           ),
           body: SingleChildScrollView(
@@ -76,7 +77,7 @@ class LanServerPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          state.isRunning ? '● 运行中' : '○ 未启动',
+          state.isRunning ? AppStrings.running : AppStrings.notRunning,
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -103,11 +104,11 @@ class LanServerPage extends StatelessWidget {
         child: Column(
           children: [
             _buildCopyRow(
-              label: '地址',
+              label: AppStrings.address,
               value: state.address,
               onCopy: () {
                 Clipboard.setData(ClipboardData(text: state.address));
-                Fluttertoast.showToast(msg: '地址已复制');
+                Fluttertoast.showToast(msg: AppStrings.addressCopied);
               },
             ),
             const Divider(height: 20),
@@ -116,7 +117,7 @@ class LanServerPage extends StatelessWidget {
               value: state.token,
               onCopy: () {
                 Clipboard.setData(ClipboardData(text: state.token));
-                Fluttertoast.showToast(msg: 'Token 已复制');
+                Fluttertoast.showToast(msg: AppStrings.tokenCopied);
               },
             ),
           ],
@@ -190,7 +191,7 @@ class LanServerPage extends StatelessWidget {
           ? OutlinedButton.icon(
               onPressed: controller.stopServer,
               icon: const Icon(Icons.stop_rounded),
-              label: const Text('停止服务'),
+              label: const Text(AppStrings.stopServer),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.red,
                 side: const BorderSide(color: Colors.red),
@@ -202,7 +203,7 @@ class LanServerPage extends StatelessWidget {
           : FilledButton.icon(
               onPressed: controller.startServer,
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('启动服务'),
+              label: const Text(AppStrings.startServer),
               style: FilledButton.styleFrom(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -231,14 +232,14 @@ class LanServerPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    '此服务仅在当前 WiFi 网络下可访问',
+                    AppStrings.wifiOnlyNotice,
                     style: TextStyle(fontSize: 13, color: Colors.blueGrey),
                   ),
                 ),
                 TextButton(
                   onPressed: controller.dismissWifiNotice,
                   child: Text(
-                    '不再提示',
+                    AppStrings.dontShowAgain,
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.blueGrey,
@@ -265,14 +266,14 @@ class LanServerPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    '请关闭本应用的电池优化，否则锁屏或切到后台后服务可能被系统终止',
+                    AppStrings.batteryNotice,
                     style: TextStyle(fontSize: 13, color: Colors.brown),
                   ),
                 ),
                 TextButton(
                   onPressed: controller.dismissBatteryNotice,
                   child: Text(
-                    '不再提示',
+                    AppStrings.dontShowAgain,
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.brown,

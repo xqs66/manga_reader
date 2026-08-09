@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/service/log_service.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,32 +13,32 @@ class MorePage extends ListPage {
   const MorePage({super.key});
 
   @override
-  String get title => '更多';
+  String get title => AppStrings.more;
 
   @override
   List<Widget> buildItems(BuildContext context) {
     return [
       section(
-        '管理',
+        AppStrings.manage,
         card([
           tile(
             icon: Icons.folder_open_rounded,
-            title: '源路径管理',
-            subtitle: '管理本地漫画存储目录',
+            title: AppStrings.pathManage,
+            subtitle: AppStrings.pathManageSubtitle,
             color: Colors.blue,
             onTap: () => Get.toNamed(Routes.morePaths),
           ),
           tile(
             icon: Icons.folder_rounded,
-            title: '分组管理',
-            subtitle: '管理书架分组',
+            title: AppStrings.groupManage,
+            subtitle: AppStrings.groupManageSubtitle,
             color: Colors.orange,
             onTap: () => Get.toNamed(Routes.moreGroupManage),
           ),
           tile(
             icon: Icons.cleaning_services_rounded,
-            title: '缓存管理',
-            subtitle: '管理应用缓存文件',
+            title: AppStrings.cacheManage,
+            subtitle: AppStrings.cacheManageSubtitle,
             color: Colors.cyan,
             onTap: () => Get.toNamed(Routes.moreCache),
           ),
@@ -45,19 +46,19 @@ class MorePage extends ListPage {
       ),
       const SizedBox(height: 24),
       section(
-        '数据',
+        AppStrings.data,
         card([
           tile(
             icon: Icons.history_rounded,
-            title: '阅读历史',
-            subtitle: '查看最近阅读的漫画',
+            title: AppStrings.readingHistory,
+            subtitle: AppStrings.readingHistorySubtitle,
             color: Colors.purple,
             onTap: () => Get.toNamed(Routes.moreHistory),
           ),
           tile(
             icon: Icons.bar_chart_rounded,
-            title: '阅读统计',
-            subtitle: '查看阅读数据统计',
+            title: AppStrings.readingStats,
+            subtitle: AppStrings.readingStatsSubtitle,
             color: Colors.deepOrange,
             onTap: () => Get.toNamed(Routes.moreStats),
           ),
@@ -65,12 +66,12 @@ class MorePage extends ListPage {
       ),
       const SizedBox(height: 24),
       section(
-        '局域网',
+        AppStrings.lan,
         card([
           tile(
             icon: Icons.wifi_rounded,
-            title: '局域网服务',
-            subtitle: '启动服务器共享漫画给其他设备',
+            title: AppStrings.lanService,
+            subtitle: AppStrings.lanServiceSubtitle,
             color: Colors.green,
             onTap: () => Get.toNamed(Routes.lanServer),
           ),
@@ -78,12 +79,12 @@ class MorePage extends ListPage {
       ),
       const SizedBox(height: 24),
       section(
-        '设置',
+        AppStrings.settings,
         card([
           tile(
             icon: Icons.settings_rounded,
-            title: '设置',
-            subtitle: '应用设置',
+            title: AppStrings.settings,
+            subtitle: AppStrings.appSettings,
             color: Colors.indigo,
             onTap: () => Get.toNamed(Routes.moreSettings),
           ),
@@ -91,11 +92,11 @@ class MorePage extends ListPage {
       ),
       const SizedBox(height: 24),
       section(
-        '关于',
+        AppStrings.about,
         card([
           tile(
             icon: Icons.info_outline_rounded,
-            title: '关于',
+            title: AppStrings.about,
             subtitle: 'v1.0.0',
             color: Colors.teal,
             trailing: const SizedBox.shrink(),
@@ -104,22 +105,22 @@ class MorePage extends ListPage {
       ),
       const SizedBox(height: 24),
       section(
-        '日志',
+        AppStrings.logs,
         card([
           tile(
             icon: Icons.share_rounded,
-            title: '导出日志',
-            subtitle: '分享应用日志文件',
+            title: AppStrings.exportLogs,
+            subtitle: AppStrings.exportLogsSubtitle,
             color: Colors.brown,
             onTap: () async {
               final dirPath = logService.logDirectoryPath;
               if (dirPath == null) {
-                Fluttertoast.showToast(msg: '日志目录不可用');
+                Fluttertoast.showToast(msg: AppStrings.logDirUnavailable);
                 return;
               }
               final dir = Directory(dirPath);
               if (!dir.existsSync()) {
-                Fluttertoast.showToast(msg: '没有日志文件可导出');
+                Fluttertoast.showToast(msg: AppStrings.noLogsToExport);
                 return;
               }
               final files = dir
@@ -128,14 +129,14 @@ class MorePage extends ListPage {
                   .where((f) => f.path.endsWith('.log'))
                   .toList();
               if (files.isEmpty) {
-                Fluttertoast.showToast(msg: '没有日志文件可导出');
+                Fluttertoast.showToast(msg: AppStrings.noLogsToExport);
                 return;
               }
               try {
                 final xFiles = files.map((f) => XFile(f.path)).toList();
                 await SharePlus.instance.share(ShareParams(files: xFiles));
               } catch (_) {
-                Fluttertoast.showToast(msg: '导出失败');
+                Fluttertoast.showToast(msg: AppStrings.exportFailed);
               }
             },
           ),

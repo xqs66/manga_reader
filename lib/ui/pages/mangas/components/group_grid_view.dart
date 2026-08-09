@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
@@ -47,7 +48,7 @@ class GroupGridView extends GridLayout {
                 context: context,
                 actions: [
                   StyledAction(
-                    label: '删除分组',
+                    label: AppStrings.deleteGroup,
                     isDestructive: true,
                     onPressed: () =>
                         Get.dialog(deleteGroupDialogBuilder(groupName)),

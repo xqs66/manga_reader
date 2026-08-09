@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/widgets/styled_menu.dart';
 
@@ -9,13 +10,13 @@ class ReadSettingsPage extends StatelessWidget {
   const ReadSettingsPage({super.key, this.isBottomSheet = false});
 
   static const _modeLabels = {
-    ReadingMode.strip: '条漫模式',
-    ReadingMode.singleVertical: '从上到下',
-    ReadingMode.singleLTR: '从左到右',
-    ReadingMode.singleRTL: '从右到左',
-    ReadingMode.singleVerticalDouble: '从上到下（双页）',
-    ReadingMode.singleLTRDouble: '从左到右（双页）',
-    ReadingMode.singleRTLDouble: '从右到左（双页）',
+    ReadingMode.strip: AppStrings.stripMode,
+    ReadingMode.singleVertical: AppStrings.topToBottom,
+    ReadingMode.singleLTR: AppStrings.leftToRight,
+    ReadingMode.singleRTL: AppStrings.rightToLeft,
+    ReadingMode.singleVerticalDouble: AppStrings.topToBottomDouble,
+    ReadingMode.singleLTRDouble: AppStrings.leftToRightDouble,
+    ReadingMode.singleRTLDouble: AppStrings.rightToLeftDouble,
   };
 
   @override
@@ -23,7 +24,7 @@ class ReadSettingsPage extends StatelessWidget {
     return Obx(
       () => Scaffold(
         appBar: AppBar(
-          title: const Text('阅读设置'),
+          title: const Text(AppStrings.readingSettings),
           centerTitle: true,
           automaticallyImplyLeading: !isBottomSheet,
           leading: isBottomSheet
@@ -36,16 +37,16 @@ class ReadSettingsPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
-            _buildSectionHeader('阅读模式'),
+            _buildSectionHeader(AppStrings.readingMode),
             _buildReadingModeCard(),
             const SizedBox(height: 24),
-            _buildSectionHeader('显示'),
+            _buildSectionHeader(AppStrings.display),
             _buildDisplayCard(),
             const SizedBox(height: 24),
-            _buildSectionHeader('图像'),
+            _buildSectionHeader(AppStrings.image),
             _buildImageAdjustmentsCard(),
             const SizedBox(height: 24),
-            _buildSectionHeader('阅读'),
+            _buildSectionHeader(AppStrings.read),
             _buildReadingCard(),
           ],
         ),
@@ -77,7 +78,7 @@ class ReadSettingsPage extends StatelessWidget {
       ),
       child: ListTile(
         leading: const Icon(Icons.view_carousel_rounded),
-        title: const Text('阅读模式'),
+        title: const Text(AppStrings.readingMode),
         trailing: StyledPopupMenu<ReadingMode>(
           items: ReadingMode.values.map((mode) {
             final isCurrent = readSetting.readingMode.value == mode;
@@ -118,7 +119,7 @@ class ReadSettingsPage extends StatelessWidget {
       child: Column(
         children: [
           _buildImageSpacingSetting(
-            title: '图片间距（条漫模式）',
+            title: AppStrings.stripSpacing,
             maxValue: 50,
             displayValue: readSetting.imageSpacing.value,
             value: readSetting.imageSpacing.value.toDouble(),
@@ -128,7 +129,7 @@ class ReadSettingsPage extends StatelessWidget {
           ),
           const Divider(height: 1, indent: 56),
           _buildImageSpacingSetting(
-            title: '图片间距（双页）',
+            title: AppStrings.doublePageSpacing,
             maxValue: 60,
             displayValue: readSetting.doublePageSpacing.value,
             value: readSetting.doublePageSpacing.value.toDouble(),
@@ -153,7 +154,7 @@ class ReadSettingsPage extends StatelessWidget {
           const Divider(height: 1, indent: 56),
           _buildSliderSetting(
             icon: Icons.contrast_rounded,
-            label: '对比度',
+            label: AppStrings.contrast,
             value: readSetting.contrast.value,
             min: 0.5,
             max: 1.5,
@@ -165,7 +166,7 @@ class ReadSettingsPage extends StatelessWidget {
           const Divider(height: 1, indent: 56),
           _buildSliderSetting(
             icon: Icons.colorize_rounded,
-            label: '饱和度',
+            label: AppStrings.saturation,
             value: readSetting.saturation.value,
             min: 0,
             max: 2.0,
@@ -230,7 +231,7 @@ class ReadSettingsPage extends StatelessWidget {
               icon: const Icon(Icons.restart_alt_rounded, size: 18),
               padding: .zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: '重置为默认值',
+              tooltip: AppStrings.resetToDefault,
               onPressed: onReset,
             ),
         ],
@@ -260,19 +261,19 @@ class ReadSettingsPage extends StatelessWidget {
   Widget _buildContinueFromLastReadSetting() {
     return ListTile(
       leading: const Icon(Icons.history_rounded),
-      title: const Text('继续阅读'),
+      title: const Text(AppStrings.continueReading),
       // subtitle: const Text('选择是否从上次阅读位置开始', style: TextStyle(fontSize: 13)),
       trailing: StyledPopupMenu<bool>(
         items: [
           StyledPopupItem<bool>(
             value: true,
-            label: '继续上次阅读位置',
+            label: AppStrings.continueFromLastReadPosition,
             isSelected: readSetting.continueFromLastRead.value,
             onSelected: (_) => readSetting.saveContinueFromLastRead(true),
           ),
           StyledPopupItem<bool>(
             value: false,
-            label: '从头开始',
+            label: AppStrings.startFromBeginning,
             isSelected: !readSetting.continueFromLastRead.value,
             onSelected: (_) => readSetting.saveContinueFromLastRead(false),
           ),
@@ -281,7 +282,9 @@ class ReadSettingsPage extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             Text(
-              readSetting.continueFromLastRead.value ? '继续上次阅读位置' : '从头开始',
+              readSetting.continueFromLastRead.value
+                  ? AppStrings.continueFromLastReadPosition
+                  : AppStrings.startFromBeginning,
               style: const TextStyle(fontSize: 14, color: Color(0xFF616161)),
             ),
             const SizedBox(width: 4),
@@ -296,8 +299,8 @@ class ReadSettingsPage extends StatelessWidget {
   Widget _buildVolumeKeyNavigation() {
     return SwitchListTile(
       secondary: const Icon(Icons.volume_up_rounded),
-      title: const Text('音量键翻页'),
-      subtitle: const Text('使用音量键进行翻页操作', style: TextStyle(fontSize: 13)),
+      title: const Text(AppStrings.volumeKeyPageTurn),
+      subtitle: const Text(AppStrings.volumeKeyPageTurnDesc, style: TextStyle(fontSize: 13)),
       value: readSetting.enableVolumeKeyNavigation.value,
       onChanged: (v) => readSetting.saveEnableVolumeKeyNavigation(v),
       shape: RoundedRectangleBorder(borderRadius: .zero),
@@ -307,8 +310,8 @@ class ReadSettingsPage extends StatelessWidget {
   Widget _buildImmersiveModeSetting() {
     return SwitchListTile(
       secondary: const Icon(Icons.fullscreen_rounded),
-      title: const Text('沉浸模式'),
-      subtitle: const Text('隐藏系统状态栏和导航栏', style: TextStyle(fontSize: 13)),
+      title: const Text(AppStrings.immersiveMode),
+      subtitle: const Text(AppStrings.immersiveModeDesc, style: TextStyle(fontSize: 13)),
       value: readSetting.enableImmersiveMode.value,
       onChanged: (value) => readSetting.saveEnableImmersiveMode(value),
       shape: RoundedRectangleBorder(borderRadius: .circular(12)),
@@ -386,8 +389,8 @@ class ReadSettingsPage extends StatelessWidget {
   Widget _buildGrayscleModeSetting() {
     return SwitchListTile(
       secondary: const Icon(Icons.palette_rounded),
-      title: const Text('黑白模式'),
-      subtitle: const Text('将彩色图片转换为黑白显示', style: TextStyle(fontSize: 13)),
+      title: const Text(AppStrings.grayscaleMode),
+      subtitle: const Text(AppStrings.grayscaleModeDesc, style: TextStyle(fontSize: 13)),
       value: readSetting.enableGrayscaleMode.value,
       onChanged: (value) => readSetting.saveEnableGrayscaleMode(value),
       shape: RoundedRectangleBorder(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/ui/pages/edit/edit_page.dart';
 import 'package:manga_reader/ui/pages/more/more_page.dart';
 
@@ -62,17 +63,17 @@ class _HomePageState extends State<HomePage> {
                   NavigationDestination(
                     icon: Icon(Icons.auto_fix_high_rounded),
                     selectedIcon: Icon(Icons.auto_fix_high_rounded, size: 28),
-                    label: '编辑',
+                    label: AppStrings.edit,
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.collections_bookmark_rounded),
                     selectedIcon: Icon(Icons.collections_bookmark_rounded, size: 28),
-                    label: '书架',
+                    label: AppStrings.bookshelf,
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.more_horiz_rounded),
                     selectedIcon: Icon(Icons.more_horiz_rounded, size: 28),
-                    label: '更多',
+                    label: AppStrings.more,
                   ),
                 ],
               )

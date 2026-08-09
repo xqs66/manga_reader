@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 /// A generic single-selection dialog. Shows [items] in a scrollable list
 /// with a radio-style check. Confirming calls [onConfirm] with the index.
@@ -44,7 +45,7 @@ class _SelectDialogState extends State<SelectDialog> {
               child: Row(
                 mainAxisSize: .min,
                 children: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+                  TextButton(onPressed: () => Navigator.pop(context), child: const Text(AppStrings.cancel)),
                   const SizedBox(width: 8),
                   TextButton(
                     onPressed: selectedIndex == null
@@ -53,7 +54,7 @@ class _SelectDialogState extends State<SelectDialog> {
                             widget.onConfirm?.call(selectedIndex!);
                             Navigator.pop(context);
                           },
-                    child: Text('确定', style: TextStyle(color: selectedIndex == null ? Colors.grey : UiConfig.primaryColor)),
+                    child: Text(AppStrings.confirm, style: TextStyle(color: selectedIndex == null ? Colors.grey : UiConfig.primaryColor)),
                   ),
                 ],
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 
 class CommonDialog extends StatelessWidget {
@@ -32,12 +33,12 @@ class CommonDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Get.back(),
-          child: const Text('取消'),
+          child: const Text(AppStrings.cancel),
         ),
         TextButton(
           onPressed: isConfirmable ? onConfirm : null,
           child: Text(
-            '确定',
+            AppStrings.confirm,
           ).color(isConfirmable ? UiConfig.primaryColor : Colors.grey),
         ),
       ],

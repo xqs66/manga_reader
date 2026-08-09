@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page_controller.dart';
 import 'package:manga_reader/settings/read_setting.dart';
@@ -238,7 +239,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     if (_state.readInfo.repo != null) return const [];
     return [
       StyledAction(
-        label: '删除图片',
+        label: AppStrings.deleteImage,
         isDestructive: true,
         onPressed: () => _controller.handleDeleteImage(index),
       ),
@@ -416,12 +417,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                   IconButton(
                     onPressed: _controller.handleOpenMangaInfo,
                     icon: const Icon(Icons.info_outline_rounded),
-                    tooltip: '漫画信息',
+                    tooltip: AppStrings.mangaInfo,
                   ),
                   IconButton(
                     onPressed: _controller.handleOpenSettings,
                     icon: const Icon(Icons.tune_rounded),
-                    tooltip: '阅读设置',
+                    tooltip: AppStrings.readingSettings,
                   ),
                 ],
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 
 import 'reading_stats_page_controller.dart';
@@ -14,7 +15,7 @@ class ReadingStatsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('阅读统计'),
+        title: const Text(AppStrings.readingStats),
         centerTitle: false,
       ),
       body: GetBuilder<ReadingStatsPageController>(
@@ -25,7 +26,7 @@ class ReadingStatsPage extends StatelessWidget {
           }
           final stats = state.stats;
           if (stats == null) {
-            return const Center(child: Text('加载失败'));
+            return const Center(child: Text(AppStrings.loadFailed));
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -35,17 +36,17 @@ class ReadingStatsPage extends StatelessWidget {
                 children: [
                   Expanded(child: _buildStatCard(
                     icon: Icons.today_rounded,
-                    label: '今日阅读',
+                    label: AppStrings.todayCount,
                     value: '${stats.todayCount}',
-                    unit: '部',
+                    unit: AppStrings.countUnit,
                     color: Colors.blue,
                   )),
                   const SizedBox(width: 12),
                   Expanded(child: _buildStatCard(
                     icon: Icons.calendar_view_week_rounded,
-                    label: '本周阅读',
+                    label: AppStrings.weekCount,
                     value: '${stats.weekCount}',
-                    unit: '部',
+                    unit: AppStrings.countUnit,
                     color: Colors.green,
                   )),
                 ],
@@ -124,7 +125,7 @@ class ReadingStatsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('阅读覆盖率',
+            const Text(AppStrings.coverageRate,
               style: TextStyle(fontSize: 14, color: Colors.grey)),
             const SizedBox(height: 12),
             Row(
@@ -157,11 +158,11 @@ class ReadingStatsPage extends StatelessWidget {
     final diff = DateTime.now().difference(time);
     String ago;
     if (diff.inMinutes < 60) {
-      ago = '${diff.inMinutes} 分钟前';
+      ago = AppStrings.minutesAgo(diff.inMinutes);
     } else if (diff.inHours < 24) {
-      ago = '${diff.inHours} 小时前';
+      ago = AppStrings.hoursAgo(diff.inHours);
     } else {
-      ago = '${diff.inDays} 天前';
+      ago = AppStrings.daysAgo(diff.inDays);
     }
 
     return Card(
@@ -176,7 +177,7 @@ class ReadingStatsPage extends StatelessWidget {
           children: [
             const Icon(Icons.schedule_rounded, color: Colors.orange, size: 22),
             const SizedBox(width: 10),
-            const Text('最近阅读: ', style: TextStyle(fontSize: 14, color: Colors.grey)),
+            const Text(AppStrings.recentRead, style: TextStyle(fontSize: 14, color: Colors.grey)),
             Text(ago,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ],

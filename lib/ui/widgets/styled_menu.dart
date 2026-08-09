@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 class StyledActionSheet {
   static Future<T?> show<T>({
@@ -102,7 +103,7 @@ class _ActionSheetContent extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    '取消',
+                    AppStrings.cancel,
                     textAlign: .center,
                     style: TextStyle(
                       fontSize: 17,

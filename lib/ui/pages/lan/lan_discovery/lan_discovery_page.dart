@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 import 'lan_discovery_page_controller.dart';
 import 'lan_discovery_page_state.dart';
@@ -17,7 +18,7 @@ class LanDiscoveryPage extends StatelessWidget {
       builder: (_) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('添加服务器'),
+            title: const Text(AppStrings.addServer),
             centerTitle: false,
           ),
           body: ListView(
@@ -51,7 +52,7 @@ class LanDiscoveryPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('扫描二维码'),
+        _buildSectionTitle(AppStrings.scanQrCode),
         const SizedBox(height: 4),
         SizedBox(
           width: double.infinity,
@@ -64,7 +65,7 @@ class LanDiscoveryPage extends StatelessWidget {
               }
             },
             icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: const Text('扫描服务器二维码'),
+            label: const Text(AppStrings.scanServerQrCode),
             style: FilledButton.styleFrom(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -85,7 +86,7 @@ class LanDiscoveryPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('手动连接'),
+        _buildSectionTitle(AppStrings.manualConnect),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -148,7 +149,7 @@ class LanDiscoveryPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text('连接'),
+              child: const Text(AppStrings.connect),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
@@ -49,7 +50,7 @@ class _GroupManagePageState extends State<GroupManagePage> {
     final entries = localMangaService.settingPath2Mangas.entries.toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('分组管理'), centerTitle: true),
+      appBar: AppBar(title: const Text(AppStrings.groupManage), centerTitle: true),
       body: GetBuilder<MangasPageController>(
         id: _controller.bodyId,
         builder: (_) {
@@ -57,7 +58,7 @@ class _GroupManagePageState extends State<GroupManagePage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (entries.isEmpty) {
-            return const Center(child: Text('暂无漫画源路径'));
+            return const Center(child: Text(AppStrings.noSourcePathList));
           }
 
           return ListView.builder(
@@ -84,7 +85,7 @@ class _GroupManagePageState extends State<GroupManagePage> {
                       trailing: IconButton(
                         icon: const Icon(Icons.add_rounded, size: 20),
                         onPressed: () => _showAddDialog(context, _controller, path),
-                        tooltip: '添加分组',
+                        tooltip: AppStrings.addGroup,
                         visualDensity: VisualDensity.compact,
                       ),
                     ),
@@ -119,7 +120,7 @@ class _GroupManagePageState extends State<GroupManagePage> {
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
-        '$count 部漫画',
+        AppStrings.countMangaUnit(count),
         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
       ),
       trailing: IconButton(
@@ -139,19 +140,19 @@ class _GroupManagePageState extends State<GroupManagePage> {
     String parentPath,
   ) {
     if (isDefault) {
-      Fluttertoast.showToast(msg: '默认分组不支持修改');
+      Fluttertoast.showToast(msg: AppStrings.defaultGroupReadonly);
       return;
     }
     StyledActionSheet.show(
       context: context,
       actions: [
         StyledAction(
-          label: '重命名',
+          label: AppStrings.rename,
           onPressed: () =>
               _showRenameDialog(context, controller, name, parentPath),
         ),
         StyledAction(
-          label: '删除',
+          label: AppStrings.delete,
           isDestructive: true,
           onPressed: () =>
               _showDeleteDialog(context, controller, name, parentPath),
@@ -163,21 +164,21 @@ class _GroupManagePageState extends State<GroupManagePage> {
   void _showAddDialog(BuildContext context, MangasPageController controller, String path) {
     final text = TextEditingController();
     Get.dialog(CommonDialog(
-      title: '新建分组',
+      title: AppStrings.createGroup,
       content: TextField(
         autofocus: true,
         controller: text,
-        decoration: const InputDecoration(hintText: '请输入分组名称'),
+        decoration: const InputDecoration(hintText: AppStrings.enterGroupName),
       ),
       onConfirm: () async {
         final name = text.text.trim();
         if (name.isEmpty) {
-          Fluttertoast.showToast(msg: '分组名不能为空');
+          Fluttertoast.showToast(msg: AppStrings.groupNameEmpty);
           return;
         }
         final mangas = localMangaService.settingPath2Mangas[path] ?? [];
         if (mangas.any((m) => m.groupName == name)) {
-          Fluttertoast.showToast(msg: '该分组名已存在');
+          Fluttertoast.showToast(msg: AppStrings.groupNameExists);
           return;
         }
         await controller.handleAddGroupToPath(name, path);
@@ -196,11 +197,11 @@ class _GroupManagePageState extends State<GroupManagePage> {
     final text = TextEditingController(text: oldName);
     Get.dialog(
       CommonDialog(
-        title: '重命名分组',
+        title: AppStrings.renameGroup,
         content: TextField(
           autofocus: true,
           controller: text,
-          decoration: const InputDecoration(hintText: '请输入新名称'),
+          decoration: const InputDecoration(hintText: AppStrings.enterNewName),
         ),
         onConfirm: () async {
           final newName = text.text.trim();
@@ -226,18 +227,18 @@ class _GroupManagePageState extends State<GroupManagePage> {
         id: controller.deleteGroupDialogId,
         builder: (_) {
           return CommonDialog(
-            title: '删除分组"$groupName"',
+            title: AppStrings.deleteGroupConfirm(groupName),
             content: Column(
               crossAxisAlignment: .start,
               mainAxisSize: .min,
               children: [
-                const Text('请选择对该分组下漫画的处理方式：', style: TextStyle(fontSize: 15)),
+                const Text(AppStrings.groupMangasActionHint, style: TextStyle(fontSize: 15)),
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   value: state.toDefaultGroupOnceDelete,
                   onChanged: (v) =>
                       controller.handleChangeDeleteGroupOption(v ?? false),
-                  title: const Text('移动至默认分组'),
+                  title: const Text(AppStrings.moveToDefaultGroup),
                   contentPadding: .zero,
                   horizontalTitleGap: 0,
                   controlAffinity: .leading,
@@ -247,8 +248,8 @@ class _GroupManagePageState extends State<GroupManagePage> {
                   value: state.deleteOnceGroupDeleted,
                   onChanged: (v) =>
                       controller.handleChangeDeleteGroupOption(!(v ?? false)),
-                  title: const Text('同时删除分组下漫画'),
-                  subtitle: const Text('此操作不可恢复'),
+                  title: const Text(AppStrings.alsoDeleteMangasInGroup),
+                  subtitle: const Text(AppStrings.irreversible),
                   contentPadding: .zero,
                   horizontalTitleGap: 0,
                   controlAffinity: .leading,

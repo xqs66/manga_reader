@@ -1,10 +1,12 @@
+import 'package:manga_reader/core/constants/app_strings.dart';
+
 class Constants {
-  static const String selectDirFailed = '选择文件夹失败！';
-  static const String renameFailed = '重命名失败！';
+  static const String selectDirFailed = AppStrings.selectFolderFailed;
+  static const String renameFailed = AppStrings.renameFailed;
 
   static const String tagBeanLifeCycle = 'bean_lifecycle';
 
-  static const String defaultGroupName = '默认分组';
+  static const String defaultGroupName = AppStrings.defaultGroup;
 
   static const int defaultImageSpacing = 0;
 

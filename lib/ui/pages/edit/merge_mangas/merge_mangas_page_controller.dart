@@ -7,6 +7,7 @@ import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout_controller.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/path_setting.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/ui/widgets/progress_view.dart';
@@ -77,7 +78,7 @@ class MergeMangasPageController
       context: context,
       actions: [
         StyledAction(
-          label: '复制漫画名',
+          label: AppStrings.copyMangaName,
           onPressed: () => FileUtil.copyMangaName(manga.title),
         ),
       ],
@@ -99,22 +100,22 @@ class MergeMangasPageController
 
   Future<void> handleTapStartMerge() async {
     if (state.selectedDir == null || state.outputDir == null) {
-      Fluttertoast.showToast(msg: '请选择目录');
+      Fluttertoast.showToast(msg: AppStrings.selectDirFirst);
       return;
     }
     if (state.targetDirNameController.text.trim().isEmpty) {
-      Fluttertoast.showToast(msg: '请输入合集名');
+      Fluttertoast.showToast(msg: AppStrings.enterCollectionNameShort);
       return;
     }
     final targetName = state.targetDirNameController.text.trim();
     final outputPath = p.join(state.outputDir!.path, targetName);
     final finalPath = state.outputAsZip ? '$outputPath.zip' : outputPath;
     if (Directory(finalPath).existsSync() || File(finalPath).existsSync()) {
-      Fluttertoast.showToast(msg: '目标路径已存在，请重新输入合集名');
+      Fluttertoast.showToast(msg: AppStrings.targetExists);
       return;
     }
     if (state.selectedMangas.isEmpty) {
-      Fluttertoast.showToast(msg: '请选择要合并的漫画');
+      Fluttertoast.showToast(msg: AppStrings.selectMangasToMerge);
       Get.back();
       return;
     }
@@ -137,11 +138,11 @@ class MergeMangasPageController
           update([mergeProgressId]);
         },
       );
-      Fluttertoast.showToast(msg: '合并成功');
+      Fluttertoast.showToast(msg: AppStrings.mergeSuccess);
       await _onMergeCompleted(mangas, outputManga);
     } catch (e) {
-      LogUtil.e('合并失败', error: e);
-      Fluttertoast.showToast(msg: '合并失败');
+      LogUtil.e(AppStrings.mergeFailed, error: e);
+      Fluttertoast.showToast(msg: AppStrings.mergeFailed);
       await _onMergeCompleted(mangas, null);
     }
   }
@@ -192,7 +193,7 @@ class MergeMangasPageController
       builder: (_) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-          title: const Text('正在合并...'),
+          title: const Text(AppStrings.merging),
           content: ProgressView(
             current: state.mergeProgress,
             total: state.mergeTotal,

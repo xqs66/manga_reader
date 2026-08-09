@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
@@ -11,10 +12,10 @@ class MangaInfoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typeName = manga.path.endsWith('.epub')
-        ? 'EPUB 电子书'
+        ? AppStrings.epubType
         : localMangaService.isZipFile(manga.path)
-            ? 'ZIP 压缩包'
-            : '文件夹';
+            ? AppStrings.zipType
+            : AppStrings.folderType;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? const Color(0xFFE0E0E0) : const Color(0xFF1A1A1A);
     final subtitleColor = isDark ? const Color(0xFF9E9E9E) : const Color(0xFF757575);
@@ -44,7 +45,7 @@ class MangaInfoSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text('漫画信息', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor)),
+                  Text(AppStrings.mangaInfo, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor)),
                   const SizedBox(height: 12),
                 ],
               ),
@@ -53,24 +54,24 @@ class MangaInfoSheet extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  _buildInfoRow('名称', manga.title, textColor, subtitleColor, maxLines: 0, trailing: GestureDetector(
+                  _buildInfoRow(AppStrings.name, manga.title, textColor, subtitleColor, maxLines: 0, trailing: GestureDetector(
                     onTap: () => FileUtil.copyMangaName(manga.title),
                     child: Icon(Icons.copy_rounded, size: 18, color: subtitleColor),
                   )),
                   _buildDivider(isDark),
-                  _buildInfoRow('类型', typeName, textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.type, typeName, textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('页数', '${manga.pageCount} 页', textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.pageCount, AppStrings.pageCountLabel(manga.pageCount), textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('大小', FileUtil.formatFileSize(manga.size), textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.size, FileUtil.formatFileSize(manga.size), textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('阅读进度', '第 ${manga.lastReadPage + 1} 页 / 共 ${manga.pageCount} 页', textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.readingProgress, AppStrings.pageIndicator(manga.lastReadPage, manga.pageCount), textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('上次阅读', manga.lastReadTime != null ? _formatTime(manga.lastReadTime!) : '暂无记录', textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.lastRead, manga.lastReadTime != null ? _formatTime(manga.lastReadTime!) : AppStrings.noData, textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('分组', manga.groupName, textColor, subtitleColor),
+                  _buildInfoRow(AppStrings.group, manga.groupName, textColor, subtitleColor),
                   _buildDivider(isDark),
-                  _buildInfoRow('路径', manga.path, textColor, subtitleColor, maxLines: 3),
+                  _buildInfoRow(AppStrings.path, manga.path, textColor, subtitleColor, maxLines: 3),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -84,10 +85,10 @@ class MangaInfoSheet extends StatelessWidget {
   String _formatTime(DateTime t) {
     final now = DateTime.now();
     final diff = now.difference(t);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
-    if (diff.inHours < 24) return '${diff.inHours} 小时前';
-    if (diff.inDays < 7) return '${diff.inDays} 天前';
+    if (diff.inMinutes < 1) return AppStrings.justNow;
+    if (diff.inMinutes < 60) return AppStrings.minutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return AppStrings.hoursAgo(diff.inHours);
+    if (diff.inDays < 7) return AppStrings.daysAgo(diff.inDays);
     return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
   }
 

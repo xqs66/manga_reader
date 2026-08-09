@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/core/utils/zip_reader.dart';
@@ -134,7 +135,7 @@ class LanServerService with ServiceBeanMixin implements ServiceLifeCircleBean {
           final clientToken = request.headers['X-Auth-Token'];
           if (_token.isEmpty || clientToken != _token) {
             return shelf.Response.forbidden(
-              jsonEncode({'error': '无效的访问令牌'}),
+              jsonEncode({'error': AppStrings.invalidToken}),
               headers: {'Content-Type': 'application/json'},
             );
           }

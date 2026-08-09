@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/settings/read_setting.dart';
@@ -11,10 +12,10 @@ class SettingsPage extends ListPage {
   const SettingsPage({super.key});
 
   @override
-  String get title => '设置';
+  String get title => AppStrings.settings;
 
   static const _themeLabels = {
-    ThemeMode.system: '跟随系统', ThemeMode.light: '浅色模式', ThemeMode.dark: '深色模式',
+    ThemeMode.system: AppStrings.followSystem, ThemeMode.light: AppStrings.lightMode, ThemeMode.dark: AppStrings.darkMode,
   };
   static const _themeIcons = {
     ThemeMode.system: Icons.settings_brightness_rounded,
@@ -25,15 +26,15 @@ class SettingsPage extends ListPage {
   @override
   List<Widget> buildItems(BuildContext context) {
     return [
-      section('显示', card([
+      section(AppStrings.display, card([
         Obx(() => _themeTile()),
         Obx(() => _layoutTile()),
       ])),
       const SizedBox(height: 24),
-      section('阅读', card([
+      section(AppStrings.read, card([
         tile(
-          icon: Icons.book_rounded, title: '阅读设置',
-          subtitle: '阅读器相关设置',
+          icon: Icons.book_rounded, title: AppStrings.readingSettings,
+          subtitle: AppStrings.readingSettingsSubtitle,
           color: UiConfig.primaryColor,
           onTap: () => Get.toNamed(Routes.moreReadSetting),
         ),
@@ -44,8 +45,8 @@ class SettingsPage extends ListPage {
   Widget _themeTile() {
     final currentMode = themeSetting.currentMode.value;
     return tile(
-      icon: _themeIcons[currentMode]!, title: '主题',
-      subtitle: '切换应用配色方案', color: Colors.orange,
+      icon: _themeIcons[currentMode]!, title: AppStrings.theme,
+      subtitle: AppStrings.switchTheme, color: Colors.orange,
       trailing: StyledPopupMenu<ThemeMode>(
         items: ThemeMode.values.map((mode) {
           final isCurrent = currentMode == mode;
@@ -69,14 +70,14 @@ class SettingsPage extends ListPage {
 
   Widget _layoutTile() {
     return tile(
-      icon: Icons.grid_view_rounded, title: '书架布局',
-      subtitle: '切换漫画列表和网格展示', color: Colors.indigo,
+      icon: Icons.grid_view_rounded, title: AppStrings.bookshelfLayout,
+      subtitle: AppStrings.switchLayout, color: Colors.indigo,
       trailing: StyledPopupMenu<BookshelfLayout>(
         items: BookshelfLayout.values.map((layout) {
           final isCurrent = readSetting.bookshelfLayout.value == layout;
           return StyledPopupItem<BookshelfLayout>(
             value: layout,
-            label: layout == BookshelfLayout.list ? '列表' : '网格',
+            label: layout == BookshelfLayout.list ? AppStrings.list : AppStrings.grid,
             isSelected: isCurrent,
             onSelected: (l) => readSetting.saveBookshelfLayout(l),
           );
@@ -85,7 +86,7 @@ class SettingsPage extends ListPage {
           mainAxisSize: .min,
           children: [
             Text(
-              readSetting.bookshelfLayout.value == BookshelfLayout.list ? '列表' : '网格',
+              readSetting.bookshelfLayout.value == BookshelfLayout.list ? AppStrings.list : AppStrings.grid,
               style: const TextStyle(fontSize: 14, color: Color(0xFF616161)),
             ),
             const SizedBox(width: 4),

@@ -4,6 +4,7 @@ import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/models/result.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/service/lan_client_service.dart';
@@ -33,7 +34,7 @@ class RemoteMangaRepository implements MangaRepository {
   }
 
   Result<T> _unsupported<T>(String operation) =>
-      Err('远程漫画不支持$operation');
+      Err(AppStrings.remoteUnsupported(operation));
 
   // ── Read operations ──
 
@@ -42,12 +43,12 @@ class RemoteMangaRepository implements MangaRepository {
       _guard(() async {
         final result = await _client.fetchMangas(dir.path);
         return result.mangas;
-      }, '加载远程漫画失败');
+      }, AppStrings.loadRemoteMangasFailed);
 
   @override
   Future<Result<Manga>> loadManga(Directory dirOfManga) async =>
       _guard(() => _client.fetchMangaDetail(
-          MangaId.fromPath(dirOfManga.path).value), '加载远程漫画失败');
+          MangaId.fromPath(dirOfManga.path).value), AppStrings.loadRemoteMangasFailed);
 
   @override
   Future<Result<Manga?>> tryLoadManga(Directory dirOfManga) async {
@@ -84,34 +85,34 @@ class RemoteMangaRepository implements MangaRepository {
       _guard(() async {
         final result = await _client.fetchMangas(path);
         return result.mangas;
-      }, '获取远程漫画列表失败');
+      }, AppStrings.fetchRemoteMangasFailed);
 
   @override
   Future<Result<void>> refreshMangasInDir(Directory dir) async =>
       _guard(() async {
         await _client.fetchMangas(dir.path);
         // Data is fresh from server — nothing to persist locally in Phase 1
-      }, '刷新远程漫画失败');
+      }, AppStrings.refreshRemoteFailed);
 
   @override
   Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) async {
     try {
       await _client.updateProgress(id.value, lastReadPage);
     } catch (e) {
-      LogUtil.e('同步阅读进度到远程服务器失败', error: e);
+      LogUtil.e(AppStrings.syncProgressFailed, error: e);
     }
   }
 
   @override
   Future<Result<List<Manga>>> getReadingHistory({int limit = 100}) async =>
-      _guard(() async => <Manga>[], '获取阅读历史失败');
+      _guard(() async => <Manga>[], AppStrings.loadHistoryFailed);
 
   @override
   Future<Result<ReadingStats>> getReadingStats() async =>
       _guard(() async => const ReadingStats(
             todayCount: 0, weekCount: 0,
             totalReadCount: 0, totalMangaCount: 0,
-          ), '获取阅读统计失败');
+          ), AppStrings.loadStatsFailed);
 
   @override
   Future<Result<List<GroupInfo>>> fetchGroups(String parentPath) async =>
@@ -125,7 +126,7 @@ class RemoteMangaRepository implements MangaRepository {
         return groupNames
             .map((name) => GroupInfo(name: name, isExpanded: true))
             .toList();
-      }, '获取远程分组失败');
+      }, AppStrings.fetchRemoteGroupsFailed);
 
   // ── Unsupported write operations ──
 
@@ -136,27 +137,27 @@ class RemoteMangaRepository implements MangaRepository {
     int imageNameStartFrom = 0,
     void Function(int current, int total)? onProgress,
   }) async =>
-      _unsupported('合并漫画');
+      _unsupported(AppStrings.mergeManga);
 
   @override
   Future<Result<void>> deleteManga(Manga manga) async =>
-      _unsupported('删除漫画');
+      _unsupported(AppStrings.deleteManga);
 
   @override
   Future<Result<void>> deleteMangas(List<Manga> mangas) async =>
-      _unsupported('批量删除漫画');
+      _unsupported(AppStrings.batchDeleteManga);
 
   @override
   Future<Result<void>> deleteImage(LocalImage image) async =>
-      _unsupported('删除图片');
+      _unsupported(AppStrings.deleteImage);
 
   @override
   Future<Result<void>> addGroup(String name, String parentPath) async =>
-      _unsupported('新建分组');
+      _unsupported(AppStrings.createGroup);
 
   @override
   Future<Result<void>> removeGroup(String name, String parentPath) async =>
-      _unsupported('删除分组');
+      _unsupported(AppStrings.deleteGroup);
 
   @override
   Future<Result<void>> updateGroupExpand(
@@ -164,19 +165,19 @@ class RemoteMangaRepository implements MangaRepository {
     String parentPath,
     bool isExpanded,
   ) async =>
-      _unsupported('更新分组状态');
+      _unsupported(AppStrings.updateGroupState);
 
   @override
   Future<Result<void>> moveMangasToGroup(
     Set<MangaId> mangaIds,
     String groupName,
   ) async =>
-      _unsupported('移动分组');
+      _unsupported(AppStrings.moveGroup);
 
   @override
   Future<Result<void>> resetMangasToDefaultGroup(
     String groupName,
     String? path,
   ) async =>
-      _unsupported('重置分组');
+      _unsupported(AppStrings.resetGroup);
 }

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 class SelectionAction {
   final IconData icon;
@@ -25,7 +26,7 @@ class SelectionBottomBar extends StatelessWidget {
   const SelectionBottomBar({
     super.key,
     required this.selectedCount,
-    this.itemLabel = '项',
+    this.itemLabel = AppStrings.item,
     required this.actions,
   });
 

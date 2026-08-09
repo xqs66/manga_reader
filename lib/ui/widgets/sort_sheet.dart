@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/enums/sort_mode.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 
@@ -8,10 +9,10 @@ class SortSheet extends StatelessWidget {
   const SortSheet({super.key, required this.controller});
 
   static const _options = [
-    (SortMode.title, '标题', Icons.sort_by_alpha_rounded),
-    (SortMode.lastRead, '上次阅读时间', Icons.access_time_rounded),
-    (SortMode.pageCount, '页数', Icons.filter_list_rounded),
-    (SortMode.random, '随机', Icons.shuffle_rounded),
+    (SortMode.title, AppStrings.title, Icons.sort_by_alpha_rounded),
+    (SortMode.lastRead, AppStrings.lastReadTime, Icons.access_time_rounded),
+    (SortMode.pageCount, AppStrings.pageCount, Icons.filter_list_rounded),
+    (SortMode.random, AppStrings.random, Icons.shuffle_rounded),
   ];
 
   static void show(BuildContext context, MangasPageController controller) {
@@ -65,7 +66,7 @@ class SortSheet extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 8),
       child: Text(
-        '排序',
+        AppStrings.sort,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,

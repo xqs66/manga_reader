@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/enums/sort_mode.dart';
@@ -115,7 +116,7 @@ class MangasPageController
         state.mangas = result.value;
       } else {
         state.mangas = [];
-        Fluttertoast.showToast(msg: '加载远程漫画失败');
+        Fluttertoast.showToast(msg: AppStrings.loadRemoteMangasFailed);
       }
       // Extract groups from manga data for remote paths
       _extractGroupsFromMangas();
@@ -154,7 +155,7 @@ class MangasPageController
       _extractGroupsFromMangas();
       _applySort();
     } else {
-      Fluttertoast.showToast(msg: '连接失败，请检查服务器是否在线');
+      Fluttertoast.showToast(msg: AppStrings.connectFailedCheckServer);
       if (state.currentServer != null) disconnectServer(state.currentServer!);
     }
   }
@@ -322,7 +323,7 @@ class MangasPageController
     if (last != null) {
       handleMangaCardTap(last);
     } else {
-      Fluttertoast.showToast(msg: '暂无阅读记录');
+      Fluttertoast.showToast(msg: AppStrings.noHistory);
     }
   }
 
@@ -431,7 +432,7 @@ class MangasPageController
 
   Future<void> handleMoveMangasToGroup(String groupName) async {
     if (state.selectedMangaIds.isEmpty) {
-      Fluttertoast.showToast(msg: '请选择漫画');
+      Fluttertoast.showToast(msg: AppStrings.selectManga);
       return;
     }
     if (!state.groups.contains(groupName)) {
@@ -461,11 +462,11 @@ class MangasPageController
 
   Future<void> handleAddGroup(String? groupName) async {
     if (groupName == null || groupName.isEmpty) {
-      Fluttertoast.showToast(msg: '分组名不能为空！');
+      Fluttertoast.showToast(msg: AppStrings.groupNameEmptyExclaim);
       return;
     }
     if (groupName.length > 20) {
-      Fluttertoast.showToast(msg: '分组名不能超过20个字符');
+      Fluttertoast.showToast(msg: AppStrings.groupNameTooLong);
       return;
     }
     final result = await _repo.addGroup(groupName, state.currentPath!);
@@ -513,7 +514,7 @@ class MangasPageController
       if (state.currentGridGroup == groupName) state.currentGridGroup = null;
       _syncCacheAndUpdate();
       update([bodyId, appBarId]);
-    }, message: '删除中...');
+    }, message: AppStrings.deleting);
   }
 
   Future<void> refreshMangas() async {
@@ -550,7 +551,7 @@ class MangasPageController
       // Keep search results in sync when deleting while searching.
       state.searchedMangas.removeWhere((m) => m.id == manga.id);
       update([bodyId]);
-    }, message: '删除中...');
+    }, message: AppStrings.deleting);
   }
 
   // ── LAN server methods ──
@@ -604,7 +605,7 @@ class MangasPageController
         update([bodyId]);
       }
     } else {
-      Fluttertoast.showToast(msg: '无法连接到 ${server.displayName}');
+      Fluttertoast.showToast(msg: AppStrings.cannotConnectServer(server.displayName));
     }
     return ok;
   }
@@ -642,7 +643,7 @@ class MangasPageController
     if (!ok) {
       clientService.dispose();
       disconnectServer(server);
-      Fluttertoast.showToast(msg: '服务器已离线');
+      Fluttertoast.showToast(msg: AppStrings.serverOffline);
       return;
     }
 
@@ -687,6 +688,6 @@ class MangasPageController
       state.selectedMangaIds.clear();
       toggleSelectMode();
       update([bodyId]);
-    }, message: '删除中...');
+    }, message: AppStrings.deleting);
   }
 }

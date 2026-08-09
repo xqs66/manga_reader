@@ -12,6 +12,7 @@ import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 
@@ -48,19 +49,19 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
 
   @override
   Future<Result<List<Manga>>> loadMangasInDir(Directory dir) =>
-      _guard(() => _service.loadMangasInDir(dir), '加载漫画失败');
+      _guard(() => _service.loadMangasInDir(dir), AppStrings.loadMangasFailed);
 
   @override
   Future<Result<Manga>> loadManga(Directory dirOfManga) =>
       _guard(() async {
         final manga = await _service.loadManga(dirOfManga);
-        if (manga == null) throw Exception('该目录下未发现漫画');
+        if (manga == null) throw Exception(AppStrings.noMangaInDir);
         return manga;
-      }, '加载漫画失败');
+      }, AppStrings.loadMangasFailed);
 
   @override
   Future<Result<Manga?>> tryLoadManga(Directory dirOfManga) =>
-      _guard(() => _service.loadManga(dirOfManga), '加载漫画失败');
+      _guard(() => _service.loadManga(dirOfManga), AppStrings.loadMangasFailed);
 
   @override
   List<LocalImage> getMangaImages(Manga manga) => _service.getMangaImages(manga);
@@ -71,11 +72,11 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
 
   @override
   Future<Result<List<Manga>>> getMangasForPath(String path) =>
-      _guard(() => Future.value(_service.settingPath2Mangas[path] ?? []), '获取漫画列表失败');
+      _guard(() => Future.value(_service.settingPath2Mangas[path] ?? []), AppStrings.fetchMangasFailed);
 
   @override
   Future<Result<void>> refreshMangasInDir(Directory dir) =>
-      _guard(() => _service.refreshMangasInDir(dir), '刷新失败');
+      _guard(() => _service.refreshMangasInDir(dir), AppStrings.refreshFailed);
 
   @override
   Future<Result<Manga>> mergeMangas(
@@ -90,21 +91,21 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
           imageNameStartFrom: imageNameStartFrom,
           onProgress: onProgress,
         );
-        if (result == null) throw Exception('合并失败：输出目录为空');
+        if (result == null) throw Exception(AppStrings.mergeFailedEmptyOutput);
         return result;
-      }, '合并失败');
+      }, AppStrings.mergeFailed);
 
   @override
   Future<Result<void>> deleteManga(Manga manga) =>
-      _guard(() => _service.deleteManga(manga), '删除漫画失败');
+      _guard(() => _service.deleteManga(manga), AppStrings.deleteMangaFailed);
 
   @override
   Future<Result<void>> deleteMangas(List<Manga> mangas) =>
-      _guard(() => _service.deleteMangas(mangas), '批量删除漫画失败');
+      _guard(() => _service.deleteMangas(mangas), AppStrings.batchDeleteMangaFailed);
 
   @override
   Future<Result<void>> deleteImage(LocalImage image) =>
-      _guard(() => _service.deleteImage(image), '删除图片失败');
+      _guard(() => _service.deleteImage(image), AppStrings.deleteImageFailed);
 
   @override
   Future<Result<List<GroupInfo>>> fetchGroups(String parentPath) =>
@@ -113,27 +114,27 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
         return groups
             .map((g) => GroupInfo(name: g.groupName, isExpanded: g.isExpanded))
             .toList();
-      }, '加载分组失败');
+      }, AppStrings.loadGroupsFailed);
 
   @override
   Future<Result<void>> updateGroupExpand(String name, String parentPath, bool isExpanded) =>
       _guard(() => GroupDao.updateGroup(
-          name, parentPath, GroupCompanion(isExpanded: Value(isExpanded))), '更新分组状态失败');
+          name, parentPath, GroupCompanion(isExpanded: Value(isExpanded))), AppStrings.updateGroupStateFailed);
 
   @override
   Future<Result<void>> addGroup(String name, String parentPath) =>
-      _guard(() => GroupDao.insertGroup(name, parentPath), '添加分组失败');
+      _guard(() => GroupDao.insertGroup(name, parentPath), AppStrings.addGroupFailed);
 
   @override
   Future<Result<void>> removeGroup(String name, String parentPath) =>
-      _guard(() => GroupDao.deleteGroup(name, parentPath), '删除分组失败');
+      _guard(() => GroupDao.deleteGroup(name, parentPath), AppStrings.deleteGroupFailed);
 
   @override
   Future<Result<void>> moveMangasToGroup(Set<MangaId> mangaIds, String groupName) =>
       _guard(() => MangaDao.updateMangas(
           mangaIds
               .map((id) => MangaCompanion(id: Value(id.value), groupName: Value(groupName)))
-              .toList()), '移动分组失败');
+              .toList()), AppStrings.moveGroupFailed);
 
   @override
   Future<Result<void>> resetMangasToDefaultGroup(String groupName, String? path) =>
@@ -145,7 +146,7 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
               .map((m) => MangaCompanion(id: Value(m.id.value), groupName: Value(Constants.defaultGroupName)))
               .toList(),
         );
-      }, '重置分组失败');
+      }, AppStrings.resetGroupFailed);
 
   @override
   Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) async {
@@ -156,7 +157,7 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
         lastReadTime: Value(DateTime.now()),
       ));
     } catch (e) {
-      LogUtil.e('保存阅读进度失败', error: e);
+      LogUtil.e(AppStrings.saveProgressFailed, error: e);
     }
   }
 
@@ -165,11 +166,11 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
       _guard(() async {
         final records = await MangaDao.getRecentlyReadMangas(limit: limit);
         return records.map(_toManga).toList();
-      }, '获取阅读历史失败');
+      }, AppStrings.loadHistoryFailed);
 
   @override
   Future<Result<ReadingStats>> getReadingStats() =>
-      _guard(() => MangaDao.getReadingStats(), '获取阅读统计失败');
+      _guard(() => MangaDao.getReadingStats(), AppStrings.loadStatsFailed);
 
   Manga _toManga(MangaData r) {
     return Manga(

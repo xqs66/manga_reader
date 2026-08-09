@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 
 class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedCount;
@@ -10,7 +11,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SelectionAppBar({
     super.key,
     required this.selectedCount,
-    this.itemLabel = '项',
+    this.itemLabel = AppStrings.item,
     required this.onClear,
     this.onSelectAll,
     this.isAllSelected = false,
@@ -23,7 +24,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: onClear,
         icon: const Icon(Icons.close_rounded),
       ),
-      title: Text('已选 $selectedCount $itemLabel'),
+      title: Text(AppStrings.selectedCountLabel(selectedCount, itemLabel)),
       centerTitle: true,
       actions: [
         if (onSelectAll != null)
@@ -32,7 +33,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
             icon: Icon(
               isAllSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
             ),
-            tooltip: isAllSelected ? '取消全选' : '全选',
+            tooltip: isAllSelected ? AppStrings.deselectAll : AppStrings.selectAll,
           ),
       ],
     );

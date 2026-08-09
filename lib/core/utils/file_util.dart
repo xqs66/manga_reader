@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:path/path.dart' as p;
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/file_system_entity_ext.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 
@@ -78,11 +79,11 @@ class FileUtil {
   static Future<void> copyMangaName(String name) {
     return Clipboard.setData(ClipboardData(text: name))
         .then((_) {
-          Fluttertoast.showToast(msg: '已复制漫画名');
+          Fluttertoast.showToast(msg: AppStrings.mangaNameCopied);
         })
         .catchError((e) {
-          LogUtil.e('复制漫画名失败', error: e);
-          Fluttertoast.showToast(msg: '复制失败');
+          LogUtil.e(AppStrings.copyMangaNameFailed, error: e);
+          Fluttertoast.showToast(msg: AppStrings.copyFailed);
         });
   }
 
@@ -90,7 +91,7 @@ class FileUtil {
     try {
       await dir.delete(recursive: true);
     } on Exception catch (e, stackTrace) {
-      LogUtil.e('删除目录失败', error: e, stackTrace: stackTrace);
+      LogUtil.e(AppStrings.deleteDirFailed, error: e, stackTrace: stackTrace);
     }
   }
 
@@ -98,7 +99,7 @@ class FileUtil {
     try {
       await file.delete();
     } on Exception catch (e, stackTrace) {
-      LogUtil.e('删除文件失败', error: e, stackTrace: stackTrace);
+      LogUtil.e(AppStrings.deleteFileFailed, error: e, stackTrace: stackTrace);
     }
   }
 }

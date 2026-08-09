@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/ui/pages/lan/server_paths/server_paths_page_controller.dart';
 import 'package:manga_reader/ui/pages/lan/server_paths/server_paths_page_state.dart';
 
@@ -41,7 +42,7 @@ class ServerPathsPage extends StatelessWidget {
             Icon(Icons.error_outline_rounded, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 12),
             Text(
-              '连接失败',
+              AppStrings.connectFailed,
               style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 4),
@@ -57,7 +58,7 @@ class ServerPathsPage extends StatelessWidget {
                 controller.update([ServerPathsPageController.bodyId]);
                 controller.onReady();
               },
-              child: const Text('重试'),
+              child: const Text(AppStrings.retry),
             ),
           ],
         ),
@@ -72,7 +73,7 @@ class ServerPathsPage extends StatelessWidget {
             Icon(Icons.folder_off_rounded, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 12),
             Text(
-              '该服务器没有配置漫画路径',
+              AppStrings.serverNoPaths,
               style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
             ),
           ],
@@ -146,7 +147,7 @@ class ServerPathsPage extends StatelessWidget {
           style: const TextStyle(fontSize: 14),
         ),
         subtitle: Text(
-          '$count 部漫画',
+          AppStrings.countMangaUnit(count),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
         trailing: const Icon(Icons.chevron_right_rounded),

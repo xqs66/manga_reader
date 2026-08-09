@@ -1,3 +1,4 @@
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 
 import '../../core/constants/constants.dart';
@@ -15,16 +16,16 @@ mixin ServiceBeanMixin {
     try {
       await doInit();
     } catch (e, stackTrace) {
-      LogUtil.e('$runtimeType初始化错误', error: e, stackTrace: stackTrace);
+      LogUtil.e(AppStrings.serviceInitError('$runtimeType'), error: e, stackTrace: stackTrace);
     }
   }
 
   Future<void> afterBeanReady() async {
     try {
       await doAfterReady();
-      LogUtil.i('$runtimeType准备就绪', tag: Constants.tagBeanLifeCycle);
+      LogUtil.i(AppStrings.serviceReady('$runtimeType'), tag: Constants.tagBeanLifeCycle);
     } catch (e, stackTrace) {
-      LogUtil.e('$runtimeType afterReady错误', error: e, stackTrace: stackTrace);
+      LogUtil.e(AppStrings.serviceAfterReadyError('$runtimeType'), error: e, stackTrace: stackTrace);
     }
   }
 

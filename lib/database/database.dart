@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:manga_reader/database/table/group.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -45,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _insertDefaultGroup() async {
     await into(
       group,
-    ).insert(GroupCompanion.insert(groupName: '默认分组', parentPath: const Value(''), sortOrder: 0));
+    ).insert(GroupCompanion.insert(groupName: AppStrings.defaultGroup, parentPath: const Value(''), sortOrder: 0));
   }
 }
 

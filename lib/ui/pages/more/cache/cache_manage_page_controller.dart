@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/service/log_service.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
@@ -61,9 +62,9 @@ class CacheManagePageController extends GetxController {
     if (_tempDir.existsSync()) {
       try {
         await _tempDir.delete(recursive: true);
-        Fluttertoast.showToast(msg: '图片缓存已清除');
+        Fluttertoast.showToast(msg: AppStrings.imageCacheCleared);
       } catch (_) {
-        Fluttertoast.showToast(msg: '清除失败');
+        Fluttertoast.showToast(msg: AppStrings.clearFailed);
       }
     }
     await loadCacheInfo();
@@ -90,9 +91,9 @@ class CacheManagePageController extends GetxController {
       await for (final entry in dir.list().where((e) => e is File && e.path.endsWith('.log'))) {
         await entry.delete();
       }
-      Fluttertoast.showToast(msg: '日志已清除');
+      Fluttertoast.showToast(msg: AppStrings.logsCleared);
     } catch (_) {
-      Fluttertoast.showToast(msg: '清除失败');
+      Fluttertoast.showToast(msg: AppStrings.clearFailed);
     }
     await loadCacheInfo();
   }
