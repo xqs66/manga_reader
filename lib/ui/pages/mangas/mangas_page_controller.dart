@@ -524,14 +524,18 @@ class MangasPageController
 
   void handleSelectManga(Manga manga) {
     if (state.selectedMangaIds.contains(manga.id)) {
+      final idsToRefresh = [
+        for (final id in state.selectedMangaIds) '$mangaIdPrefix::$id',
+      ];
       state.selectedMangaIds.remove(manga.id);
-    } else {
-      state.selectedMangaIds.add(manga.id);
-    }
-    if (state.selectedMangaIds.isEmpty) {
-      toggleSelectMode();
+      if (state.selectedMangaIds.isEmpty) {
+        toggleSelectMode();
+        return;
+      }
+      update([appBarId, ...idsToRefresh]);
       return;
     }
+    state.selectedMangaIds.add(manga.id);
     update([appBarId, '$mangaIdPrefix::${manga.id}']);
   }
 

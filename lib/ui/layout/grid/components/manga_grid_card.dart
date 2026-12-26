@@ -53,22 +53,9 @@ class MangaGridCard extends StatelessWidget {
                         height: h,
                       ),
                       _pageBadge(),
+                      _titleOverlay(h),
                     ],
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 36,
-              child: Text(
-                manga.title,
-                maxLines: 2,
-                overflow: .ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  height: 1.35,
                 ),
               ),
             ),
@@ -97,6 +84,37 @@ class MangaGridCard extends StatelessWidget {
               color: Colors.white,
               fontWeight: FontWeight.w500,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _titleOverlay(double height) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Container(
+        height: height * 0.26,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Color(0xCC000000)],
+          ),
+        ),
+        alignment: .bottomLeft,
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+        child: Text(
+          manga.title,
+          maxLines: 2,
+          overflow: .ellipsis,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+            height: 1.3,
           ),
         ),
       ),

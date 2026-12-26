@@ -170,7 +170,8 @@ class MangasPage extends StatefulWidget
       builder: (_) {
         final selected =
             state.isSelectMode && state.selectedMangaIds.contains(manga.id);
-        return _buildSelectableGridCard(manga, cardWidth, selected);
+        final order = selected ? state.selectionOrderOf(manga.id) : 0;
+        return _buildSelectableGridCard(manga, cardWidth, selected, order);
       },
     );
   }
@@ -183,9 +184,18 @@ class MangasPage extends StatefulWidget
       builder: (_) {
         final isSelected =
             state.isSelectMode && state.selectedMangaIds.contains(manga.id);
-        return SelectedItemDecoration(
+        final order = isSelected ? state.selectionOrderOf(manga.id) : 0;
+        final tile = SelectedItemDecoration(
           isSelected: isSelected,
           child: _buildListTileCard(manga, index, buildCover: buildCover),
+        );
+        if (!state.isSelectMode) return tile;
+        return Row(
+          children: [
+            _buildSelectionIndicator(isSelected, order),
+            const SizedBox(width: 8),
+            Expanded(child: tile),
+          ],
         );
       },
     );
@@ -610,6 +620,7 @@ class MangasPage extends StatefulWidget
     Manga manga,
     double cardWidth,
     bool selected,
+    int order,
   ) {
     final isSelect = state.isSelectMode;
     return Stack(
@@ -643,16 +654,60 @@ class MangasPage extends StatefulWidget
             top: 8,
             right: 8,
             child: Container(
-              width: 22,
-              height: 22,
+              width: 24,
+              height: 24,
               decoration: const BoxDecoration(
                 color: UiConfig.primaryColor,
                 shape: BoxShape.circle,
               ),
-              child: const AppIcon(AppIcons.check, color: Colors.white, size: 14),
+              child: Center(
+                child: Text(
+                  '$order',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildSelectionIndicator(bool isSelected, int order) {
+    return SizedBox(
+      width: 36,
+      child: Center(
+        child: isSelected
+            ? Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: UiConfig.primaryColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    '$order',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              )
+            : Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.grey.shade400, width: 2),
+                ),
+              ),
+      ),
     );
   }
 

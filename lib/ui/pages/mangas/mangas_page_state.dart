@@ -31,6 +31,15 @@ class MangasPageState extends MangaListLayoutState {
     return result;
   }
 
+  int selectionOrderOf(MangaId id) {
+    var order = 0;
+    for (final selectedId in selectedMangaIds) {
+      order++;
+      if (selectedId == id) return order;
+    }
+    return 0;
+  }
+
   bool toDefaultGroupOnceDelete = true;
 
   bool get deleteOnceGroupDeleted => !toDefaultGroupOnceDelete;
