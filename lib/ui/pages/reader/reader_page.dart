@@ -9,6 +9,7 @@ import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page_controller.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/adjusted_image.dart';
 import 'package:manga_reader/ui/widgets/manga_image.dart';
 import 'package:manga_reader/ui/widgets/loading_widget.dart';
@@ -418,19 +419,21 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                   style: UiConfig.readPageTitleStyle,
                   overflow: TextOverflow.ellipsis,
                 ),
-                centerTitle: true,
+                centerTitle: false,
                 backgroundColor: Colors.transparent,
                 foregroundColor: UiConfig.readPageForegroundColor,
+                iconTheme: const IconThemeData(color: Colors.white, size: 18),
+                actionsIconTheme: const IconThemeData(color: Colors.white, size: 18),
                 elevation: 0,
                 actions: [
                   IconButton(
                     onPressed: _controller.handleOpenMangaInfo,
-                    icon: const Icon(Icons.info_outline_rounded),
+                    icon: const AppIcon(AppIcons.info),
                     tooltip: AppStrings.mangaInfo,
                   ),
                   IconButton(
                     onPressed: _controller.handleOpenSettings,
-                    icon: const Icon(Icons.tune_rounded),
+                    icon: const AppIcon(AppIcons.sliders),
                     tooltip: AppStrings.readingSettings,
                   ),
                 ],

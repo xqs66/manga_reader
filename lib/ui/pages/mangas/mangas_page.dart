@@ -6,15 +6,15 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/models/discovered_server.dart';
 import 'package:manga_reader/models/manga.dart';
-import 'package:manga_reader/ui/pages/mangas/components/group_grid_view.dart';
-import 'package:manga_reader/ui/pages/mangas/components/group_list_view.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_view.dart';
+import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_view.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
@@ -22,6 +22,7 @@ import 'package:manga_reader/ui/pages/mangas/mangas_page_state.dart';
 import 'package:manga_reader/routes/app_route_observer.dart';
 import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/settings/read_setting.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/dialogs/common_dialog.dart';
 import 'package:manga_reader/ui/widgets/dialogs/select_dialog.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
@@ -54,7 +55,7 @@ class MangasPage extends StatefulWidget
         // search → selection → grid group → subdirectory → root. Only at the
         // root does the default pop (exit app) go through.
         return PopScope(
-          canPop: state.isAtRoot &&
+          canPop: controller.isShelfHome &&
               !state.isSearchMode &&
               !state.isSelectMode &&
               state.currentGridGroup == null,
@@ -66,7 +67,7 @@ class MangasPage extends StatefulWidget
               controller.toggleSelectMode();
             } else if (state.currentGridGroup != null) {
               controller.backFromGridGroup();
-            } else if (!state.isAtRoot) {
+            } else if (!controller.isShelfHome) {
               controller.backToRoot();
             }
           },
@@ -86,18 +87,16 @@ class MangasPage extends StatefulWidget
 
   @override
   PreferredSizeWidget buildNormalAppBar(BuildContext context) {
-    final isInGroup = state.currentGridGroup != null;
+    final ink = Theme.of(context).colorScheme.onSurface;
     return AppBar(
-      leading: state.isAtRoot
+      automaticallyImplyLeading: false,
+      toolbarHeight: 64,
+      titleSpacing: controller.isShelfHome ? 20 : 0,
+      leading: controller.isShelfHome
           ? null
-          : isInGroup
-          ? IconButton(
-              onPressed: controller.backFromGridGroup,
-              icon: const Icon(Icons.arrow_back_rounded),
-            )
           : IconButton(
               onPressed: controller.backToRoot,
-              icon: const Icon(Icons.arrow_back_rounded),
+              icon: const AppIcon(AppIcons.back),
             ),
       title: Row(
         mainAxisSize: .min,
@@ -108,12 +107,11 @@ class MangasPage extends StatefulWidget
           ],
           Flexible(
             child: Text(
-              isInGroup
-                  ? state.currentGridGroup!
-                  : state.isAtRoot
+              controller.isShelfHome
                   ? AppStrings.bookshelf
                   : state.currentPath?.displayPath() ?? AppStrings.bookshelf,
               overflow: .ellipsis,
+              style: UiConfig.rootTitleStyle.copyWith(color: ink),
             ),
           ),
         ],
@@ -125,14 +123,14 @@ class MangasPage extends StatefulWidget
             id: controller.normalAppBarActionsId,
             builder: (_) => IconButton(
               onPressed: controller.toggleSearchMode,
-              icon: const Icon(Icons.search_rounded),
+              icon: const AppIcon(AppIcons.search),
             ),
           ),
           GetBuilder<MangasPageController>(
             id: controller.normalAppBarActionsId,
             builder: (_) => IconButton(
               onPressed: () => SortSheet.show(context, controller),
-              icon: const Icon(Icons.sort_rounded),
+              icon: const AppIcon(AppIcons.sort),
               tooltip: AppStrings.sort,
             ),
           ),
@@ -147,9 +145,17 @@ class MangasPage extends StatefulWidget
 
   @override
   Widget buildNormalContent(BuildContext context) {
-    if (state.isAtRoot) return _buildRootContent();
-    if (state.mangas.isEmpty) return _buildEmptyContent();
-    return _buildMangas();
+    if (state.isAtRoot) return _buildRootContent(context);
+    return Column(
+      children: [
+        _buildGroupChips(context),
+        Expanded(
+          child: controller.mangasForCurrentGrid.isEmpty
+              ? _buildEmptyContent()
+              : _buildMangas(),
+        ),
+      ],
+    );
   }
 
   @override
@@ -223,7 +229,7 @@ class MangasPage extends StatefulWidget
     );
   }
 
-  Widget _buildRootContent() {
+  Widget _buildRootContent(BuildContext context) {
     final localPaths = pathSetting.paths;
     final servers = state.connectedServers;
     final hasLocal = localPaths.isNotEmpty;
@@ -238,25 +244,26 @@ class MangasPage extends StatefulWidget
             title: AppStrings.bookshelfEmpty,
             subtitle: AppStrings.bookshelfEmptySubtitle,
           )),
-          _buildAddServerButton(),
-          const SizedBox(height: 40),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+            child: _buildAddServerButton(),
+          ),
         ],
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       children: [
         if (hasLocal) ...[
           _buildSectionHeader(AppStrings.local),
-          ...localPaths.map((path) => _buildLocalPathCard(path)),
+          ...localPaths.map((path) => _buildLocalPathCard(context, path)),
         ],
         if (hasLan) ...[
-          const SizedBox(height: 12),
           _buildSectionHeader(AppStrings.lan),
-          ...servers.map((s) => _buildServerCard(s)),
+          ...servers.map((s) => _buildServerCard(context, s)),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 18),
         _buildAddServerButton(),
       ],
     );
@@ -264,85 +271,114 @@ class MangasPage extends StatefulWidget
 
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, top: 8, bottom: 4),
+      padding: const EdgeInsets.only(left: 4, top: 18, bottom: 10),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 12,
+        style: const TextStyle(
+          fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: Colors.grey.shade500,
-          letterSpacing: 0.5,
+          color: UiConfig.mute,
+          letterSpacing: 1.6,
         ),
       ),
     );
   }
 
-  Widget _buildLocalPathCard(String path) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: .circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: ListTile(
-        leading: const Icon(
-          Icons.folder_rounded,
-          color: UiConfig.primaryColor,
+  Color _softFill(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? UiConfig.primarySoftDark
+          : UiConfig.primarySoft;
+
+  Widget _buildLocalPathCard(BuildContext context, String path) {
+    return InkWell(
+      onTap: () => controller.enterMangaDir(path),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: _softFill(context),
+                borderRadius: .circular(12),
+              ),
+              child: const Center(
+                child: AppIcon(
+                  AppIcons.folder,
+                  color: UiConfig.primaryColor,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                path.displayPath(),
+                maxLines: 2,
+                overflow: .ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Text('›', style: TextStyle(fontSize: 18, color: UiConfig.mute)),
+          ],
         ),
-        title: Text(
-          path.displayPath(),
-          maxLines: 2,
-          overflow: .ellipsis,
-          style: const TextStyle(fontSize: 14),
-        ),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-        onTap: () => controller.enterMangaDir(path),
       ),
     );
   }
 
-  Widget _buildServerCard(DiscoveredServer server) {
+  Widget _buildServerCard(BuildContext context, DiscoveredServer server) {
     final connected = server.isConnected;
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: .circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: (connected ? Colors.green : Colors.grey).withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            Icons.computer_rounded,
-            color: connected ? Colors.green : Colors.grey,
-            size: 22,
-          ),
-        ),
-        title: Text(
-          server.displayName,
-          style: const TextStyle(fontSize: 14),
-        ),
-        subtitle: Text(
-          connected
-              ? '${server.host}:${server.port}'
-              : AppStrings.serverSubtitle(server.host, server.port),
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-        ),
-        trailing: !connected
-            ? TextButton(
+    return InkWell(
+      onTap: connected ? () => controller.onServerTap(server) : null,
+      onLongPress: () => _showServerActions(server),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: _softFill(context),
+                borderRadius: .circular(12),
+              ),
+              child: Center(
+                child: AppIcon(
+                  AppIcons.computer,
+                  color: connected ? UiConfig.primaryColor : UiConfig.mute,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(
+                    server.displayName,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    connected
+                        ? '${server.host}:${server.port}'
+                        : AppStrings.serverSubtitle(server.host, server.port),
+                    style: const TextStyle(fontSize: 12, color: UiConfig.mute),
+                  ),
+                ],
+              ),
+            ),
+            if (!connected)
+              TextButton(
                 onPressed: () => controller.tryConnectServer(server),
                 child: const Text(AppStrings.connect),
               )
-            : null,
-        shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-        onTap: connected ? () => controller.onServerTap(server) : null,
-        onLongPress: () => _showServerActions(server),
+            else
+              const Text('›', style: TextStyle(fontSize: 18, color: UiConfig.mute)),
+          ],
+        ),
       ),
     );
   }
@@ -373,13 +409,18 @@ class MangasPage extends StatefulWidget
   }
 
   Widget _buildAddServerButton() {
-    return TextButton.icon(
-      onPressed: () => controller.openAddServer(),
-      icon: const Icon(Icons.add_rounded, size: 20),
-      label: const Text(AppStrings.addServer),
-      style: TextButton.styleFrom(
-        foregroundColor: Colors.grey.shade600,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        onPressed: () => controller.openAddServer(),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: UiConfig.primaryColor,
+          side: const BorderSide(color: UiConfig.primaryColor),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        child: const Text(AppStrings.addServer),
       ),
     );
   }
@@ -411,41 +452,125 @@ class MangasPage extends StatefulWidget
 
   // ── Manga/group display ──
 
-  Widget _buildMangas() {
-    if (state.currentGridGroup != null) {
-      final mangas = controller.mangasForCurrentGrid;
-      return readSetting.bookshelfLayout.value == BookshelfLayout.grid
-          ? MangaGridView(mangas: mangas, cardBuilder: buildGridCard)
-          : ScrollWrapper.scrollbar(
-              scrollController: controller.listScrollController,
-              useDelayedStart: true,
-              onStateChanged: () => controller.update([controller.bodyId]),
-              builder: (context, handler) => MangaListView(
-                mangas: mangas,
-                scrollController: controller.listScrollController,
-                tileBuilder: (context, index, manga) {
-                  final buildCover =
-                      !(handler.isScrolling &&
-                          handler.currentVelocity.abs() > 500);
-                  return buildListTile(context, index, manga,
-                      buildCover: buildCover);
-                },
+  Widget _buildGroupChips(BuildContext context) {
+    final names = [AppStrings.allWorks, ...state.groups];
+    final active = state.currentGridGroup ?? AppStrings.allWorks;
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+        itemCount: names.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final name = names[index];
+          final selected = name == active;
+          return GestureDetector(
+            onTap: () {
+              if (name == AppStrings.allWorks) {
+                controller.backFromGridGroup();
+              } else {
+                controller.enterGridGroup(name);
+              }
+            },
+            onLongPress: name == AppStrings.allWorks ||
+                    name == Constants.defaultGroupName ||
+                    state.isRemotePath
+                ? null
+                : () => _showGroupChipActions(name),
+            child: Container(
+              height: 28,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: selected ? UiConfig.primaryColor : Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: .circular(999),
+                border: Border.all(
+                  color: selected
+                      ? UiConfig.primaryColor
+                      : Theme.of(context).dividerColor,
+                ),
               ),
-            );
-    }
+              child: Text(
+                name,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  leadingDistribution: TextLeadingDistribution.even,
+                  color: selected
+                      ? Colors.white
+                      : (Theme.of(context).brightness == Brightness.dark
+                          ? UiConfig.muteDark
+                          : UiConfig.mute),
+                ),
+                strutStyle: const StrutStyle(
+                  fontSize: 13,
+                  height: 1,
+                  leading: 0,
+                  forceStrutHeight: true,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showGroupChipActions(String groupName) {
+    StyledActionSheet.show(
+      context: Get.context!,
+      title: groupName,
+      actions: [
+        StyledAction(
+          label: AppStrings.rename,
+          onPressed: () => Get.dialog(_buildRenameGroupDialog(groupName)),
+        ),
+        StyledAction(
+          label: AppStrings.delete,
+          isDestructive: true,
+          onPressed: () => Get.dialog(_buildDeleteGroupDialog(groupName)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRenameGroupDialog(String oldName) {
+    final tc = TextEditingController(text: oldName);
+    return CommonDialog(
+      title: AppStrings.renameGroup,
+      content: TextField(
+        autofocus: true,
+        controller: tc,
+        decoration: const InputDecoration(hintText: AppStrings.enterNewName),
+      ),
+      onConfirm: () {
+        controller.handleRenameGroup(oldName, tc.text.trim());
+        Get.back();
+      },
+    );
+  }
+
+  Widget _buildMangas() {
+    final mangas = controller.mangasForCurrentGrid;
     return readSetting.bookshelfLayout.value == BookshelfLayout.grid
-        ? GroupGridView(
-            groups: state.groups,
-            allMangas: state.mangas,
-            controller: controller,
-            onEnter: controller.enterGridGroup,
-            deleteGroupDialogBuilder: state.isRemotePath ? null : _buildDeleteGroupDialog,
-          )
-        : GroupListView(
-            groups: state.groups,
-            allMangas: state.mangas,
-            onEnter: controller.enterGridGroup,
-            deleteGroupDialogBuilder: state.isRemotePath ? null : _buildDeleteGroupDialog,
+        ? MangaGridView(mangas: mangas, cardBuilder: buildGridCard)
+        : ScrollWrapper.scrollbar(
+            scrollController: controller.listScrollController,
+            useDelayedStart: true,
+            onStateChanged: () => controller.update([controller.bodyId]),
+            builder: (context, handler) => MangaListView(
+              mangas: mangas,
+              scrollController: controller.listScrollController,
+              tileBuilder: (context, index, manga) {
+                final buildCover =
+                    !(handler.isScrolling &&
+                        handler.currentVelocity.abs() > 500);
+                return buildListTile(context, index, manga,
+                    buildCover: buildCover);
+              },
+            ),
           );
   }
 
@@ -499,9 +624,13 @@ class MangasPage extends StatefulWidget
               isSelect ? null : () => controller.handleLongPressManga(manga),
         ),
         if (selected)
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: GridLayout.coverHeight(cardWidth),
             child: IgnorePointer(
-              child: Container(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: .circular(12),
                   border: Border.all(color: UiConfig.primaryColor, width: 2.5),
@@ -511,8 +640,8 @@ class MangasPage extends StatefulWidget
           ),
         if (selected)
           Positioned(
-            top: 6,
-            right: 6,
+            top: 8,
+            right: 8,
             child: Container(
               width: 22,
               height: 22,
@@ -520,7 +649,7 @@ class MangasPage extends StatefulWidget
                 color: UiConfig.primaryColor,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check, color: Colors.white, size: 14),
+              child: const AppIcon(AppIcons.check, color: Colors.white, size: 14),
             ),
           ),
       ],
@@ -533,11 +662,10 @@ class MangasPage extends StatefulWidget
     final isRemote = state.isRemotePath;
     return StyledPopupMenu<String>(
       items: [
-        if (!state.isAtRoot && state.currentGridGroup == null && !isRemote)
+        if (!state.isAtRoot && !isRemote)
           StyledPopupItem(
             value: 'new_group',
             label: AppStrings.createGroup,
-            icon: Icons.create_new_folder_rounded,
             onSelected: (_) => Get.dialog(_buildNewGroupDialog()),
           ),
         StyledPopupItem(
@@ -545,46 +673,38 @@ class MangasPage extends StatefulWidget
           label: readSetting.bookshelfLayout.value == BookshelfLayout.list
               ? AppStrings.switchToGrid
               : AppStrings.switchToList,
-          icon: readSetting.bookshelfLayout.value == BookshelfLayout.list
-              ? Icons.grid_view_rounded
-              : Icons.view_list_rounded,
           onSelected: (_) => controller.toggleLayoutMode(),
         ),
         if (!state.isAtRoot)
           StyledPopupItem(
             value: 'continue_last',
             label: AppStrings.continueFromLastRead,
-            icon: Icons.history_rounded,
             onSelected: (_) => controller.openLastReadManga(),
           ),
         if (!state.isAtRoot)
           StyledPopupItem(
             value: 'random',
             label: AppStrings.openRandomManga,
-            icon: Icons.shuffle_rounded,
             onSelected: (_) => controller.openRandomManga(),
           ),
         if (!isRemote)
           StyledPopupItem(
             value: 'refresh',
             label: AppStrings.refresh,
-            icon: Icons.refresh_rounded,
             onSelected: (_) => controller.refreshMangas(),
           ),
       ],
       child: const Padding(
         padding: EdgeInsets.only(left: 6, right: 16),
-        child: Icon(Icons.more_vert_rounded),
+        child: AppIcon(AppIcons.more),
       ),
     );
   }
 
   PreferredSizeWidget _buildSelectModeAppbar() {
-    final list = state.isSearchMode
+        final list = state.isSearchMode
         ? state.searchedMangas
-        : state.currentGridGroup != null
-        ? controller.mangasForCurrentGrid
-        : state.mangas;
+        : controller.mangasForCurrentGrid;
     return SelectionAppBar(
       selectedCount: state.selectedMangaIds.length,
       onClear: controller.toggleSelectMode,

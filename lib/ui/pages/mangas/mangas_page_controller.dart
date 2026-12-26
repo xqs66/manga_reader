@@ -23,6 +23,7 @@ import 'package:manga_reader/ui/pages/mangas/mangas_page_state.dart';
 import 'package:manga_reader/ui/pages/home/home_page_controller.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
+import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/ui/widgets/dialogs/loading_dialog.dart';
@@ -60,11 +61,13 @@ class MangasPageController
   static const _sortAscKey = 'sort_ascending';
   int _directoryVersion = 0;
   late final Worker _layoutListener;
+  Worker? _pathListener;
 
   @override
   void onClose() {
     _directoryVersion++;
     _layoutListener.dispose();
+    _pathListener?.dispose();
     listScrollController.dispose();
     mergeNameController.dispose();
     super.onClose();
@@ -78,12 +81,54 @@ class MangasPageController
     _layoutListener = ever(readSetting.bookshelfLayout, (_) {
       update([bodyId, appBarId]);
     });
+    try {
+      _pathListener = ever(pathSetting.paths, (_) {
+        if (!isClosed) syncSourceMode();
+      });
+    } catch (_) {}
   }
 
   @override
   void onReady() {
     super.onReady();
     if (!isClosed && state.isAtRoot) _restoreDirectory();
+  }
+
+  List<String> get _localPaths {
+    try {
+      return pathSetting.paths.toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  bool get showsSourcePicker =>
+      _localPaths.length != 1 || state.connectedServers.isNotEmpty;
+
+  bool get isShelfHome =>
+      state.isAtRoot || (!showsSourcePicker && !state.isRemotePath);
+
+  Future<void> syncSourceMode() async {
+    final paths = _localPaths;
+    if (!state.isAtRoot &&
+        !state.isRemotePath &&
+        state.currentPath != null &&
+        !paths.contains(state.currentPath)) {
+      backToRoot();
+      return;
+    }
+    if (!showsSourcePicker) {
+      final path = paths.first;
+      if (state.isAtRoot ||
+          state.isRemotePath ||
+          state.currentPath != path) {
+        await enterMangaDir(path);
+      } else {
+        update([bodyId, appBarId, normalAppBarActionsId]);
+      }
+      return;
+    }
+    update([bodyId, appBarId, normalAppBarActionsId]);
   }
 
   void _restoreSort() {
@@ -98,15 +143,19 @@ class MangasPageController
     storageService.write(_sortAscKey, state.sortAscending);
   }
 
-  void _restoreDirectory() {
+  Future<void> _restoreDirectory() async {
     // LocalMangaService finishes the initial scan before runApp.
     final path = storageService.read<String>(_lastPathKey);
-    if (path == null) return;
-    if (!localMangaService.settingPath2Mangas.containsKey(path)) {
-      _clearSavedDirectory();
+    if (path == null) {
+      await syncSourceMode();
       return;
     }
-    enterMangaDir(path, restoredGroup: storageService.read<String>(_lastGroupKey));
+    if (!localMangaService.settingPath2Mangas.containsKey(path)) {
+      _clearSavedDirectory();
+      await syncSourceMode();
+      return;
+    }
+    await enterMangaDir(path, restoredGroup: storageService.read<String>(_lastGroupKey));
   }
 
   void _clearSavedDirectory() {
@@ -116,7 +165,7 @@ class MangasPageController
 
   Future<void> handlePopNext() async {
     if (state.isAtRoot) {
-      update([bodyId]);
+      await syncSourceMode();
       return;
     }
     if (state.isRemotePath) return _reloadRemoteMangas();
@@ -225,6 +274,10 @@ class MangasPageController
     state.currentServer = null;
     _remoteRepo = null;
     _clearSavedDirectory();
+    if (!showsSourcePicker) {
+      enterMangaDir(_localPaths.first);
+      return;
+    }
     update([bodyId, normalAppBarActionsId, appBarId]);
   }
 
@@ -643,14 +696,14 @@ class MangasPageController
     if (!state.connectedServers.contains(server)) {
       state.connectedServers.add(server);
       _saveServers();
-      update([bodyId]);
+      syncSourceMode();
     }
   }
 
   void removeConnectedServer(DiscoveredServer server) {
     state.connectedServers.remove(server);
     _saveServers();
-    update([bodyId]);
+    syncSourceMode();
   }
 
   Future<bool> tryConnectServer(DiscoveredServer server) async {

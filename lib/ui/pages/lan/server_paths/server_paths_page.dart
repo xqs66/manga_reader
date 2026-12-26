@@ -136,10 +136,12 @@ class ServerPathsPage extends StatelessWidget {
             color: UiConfig.primaryColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Icon(
-            Icons.folder_rounded,
-            color: UiConfig.primaryColor,
-            size: 22,
+          child: const Center(
+            child: Icon(
+              Icons.folder_outlined,
+              color: UiConfig.primaryColor,
+              size: 22,
+            ),
           ),
         ),
         title: Text(
@@ -150,7 +152,7 @@ class ServerPathsPage extends StatelessWidget {
           AppStrings.countMangaUnit(count),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const Icon(Icons.chevron_right),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         onTap: () => Get.back(result: path),
       ),

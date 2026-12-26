@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/routes/routes.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/list_page.dart';
 
 class EditPage extends ListPage {
@@ -12,17 +13,20 @@ class EditPage extends ListPage {
   String get title => AppStrings.edit;
 
   @override
+  bool get largeTitle => true;
+
+  @override
   List<Widget> buildItems(BuildContext context) {
     return [
       section(AppStrings.mangaActions, card([
         tile(
-          icon: Icons.merge_rounded, title: AppStrings.mergeMangas,
+          icon: AppIcons.merge, title: AppStrings.mergeMangas,
           subtitle: AppStrings.mergeMangasSubtitle,
           color: UiConfig.primaryColor,
           onTap: () => Get.toNamed(Routes.editMerge),
         ),
         tile(
-          icon: Icons.archive_rounded, title: AppStrings.archiveMangas,
+          icon: AppIcons.archive, title: AppStrings.archiveMangas,
           subtitle: AppStrings.archiveMangasSubtitle,
           color: Colors.teal,
           onTap: () => Get.toNamed(Routes.editArchive),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
@@ -9,6 +10,7 @@ import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/dialogs/common_dialog.dart';
 import 'package:manga_reader/ui/widgets/styled_menu.dart';
 
@@ -50,7 +52,7 @@ class _GroupManagePageState extends State<GroupManagePage> {
     final entries = localMangaService.settingPath2Mangas.entries.toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.groupManage), centerTitle: true),
+      appBar: AppBar(title: const Text(AppStrings.groupManage), centerTitle: false),
       body: GetBuilder<MangasPageController>(
         id: _controller.bodyId,
         builder: (_) {
@@ -74,14 +76,14 @@ class _GroupManagePageState extends State<GroupManagePage> {
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: .circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  side: BorderSide(color: Theme.of(context).dividerColor),
                 ),
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
                     ListTile(
                       dense: true,
-                      title: Text(displayPath, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF757575))),
+                      title: Text(displayPath, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: UiConfig.mute)),
                       trailing: IconButton(
                         icon: const Icon(Icons.add_rounded, size: 20),
                         onPressed: () => _showAddDialog(context, _controller, path),
@@ -114,17 +116,17 @@ class _GroupManagePageState extends State<GroupManagePage> {
     final count = mangas.where((m) => m.groupName == name).length;
     final isDefault = name == Constants.defaultGroupName;
     return ListTile(
-      leading: const Icon(Icons.folder_rounded, color: Colors.orange, size: 22),
+      leading: const AppIcon(AppIcons.folder, color: UiConfig.primaryColor, size: 18),
       title: Text(
         name,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
         AppStrings.countMangaUnit(count),
-        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        style: const TextStyle(fontSize: 12, color: UiConfig.mute),
       ),
       trailing: IconButton(
-        icon: const Icon(Icons.more_vert_rounded, size: 20),
+        icon: const AppIcon(AppIcons.more),
         onPressed: () =>
             _showActions(context, controller, name, isDefault, parentPath),
       ),

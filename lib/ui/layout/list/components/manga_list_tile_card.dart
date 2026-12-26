@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/widget_ext.dart';
@@ -29,6 +28,9 @@ class MangaListTileCard extends StatelessWidget {
     this.onLongPressed,
   });
 
+  static const _coverW = 54.0;
+  static const _coverH = 76.0;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -36,19 +38,23 @@ class MangaListTileCard extends StatelessWidget {
       onLongPress: onLongPressed,
       child: Slidable(
         endActionPane: endActionPane,
-        child: Card(
-          elevation: 2,
-          shadowColor: Colors.black26,
-          shape: RoundedRectangleBorder(
-            borderRadius: .circular(12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Theme.of(context).dividerColor),
+            ),
           ),
           child: SizedBox(
             height: UiConfig.mangaListCardHeight,
-            child: Row(
-              children: [
-                _buildCoverImage(manga.cover).paddingAll(5),
-                Expanded(child: _buildMangaInfo().paddingAll(10)),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  _buildCoverImage(manga.cover),
+                  const SizedBox(width: 14),
+                  Expanded(child: _buildMangaInfo()),
+                ],
+              ),
             ),
           ),
         ),
@@ -57,60 +63,54 @@ class MangaListTileCard extends StatelessWidget {
   }
 
   Widget _buildCoverImage(LocalImage cover) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxHeight * 0.72;
-        final h = constraints.maxHeight;
-        if (!buildCover) {
-          return SizedBox(width: w);
-        }
-        final child = cover.isRemote
-            ? ExtendedImage.network(
-                cover.url!,
-                headers: cover.headers,
-                fit: .cover,
-                width: w,
-                height: h,
-                cacheWidth: (constraints.maxHeight * 2.16).ceil(),
-                clearMemoryCacheIfFailed: true,
-                loadStateChanged: (state) {
-                  switch (state.extendedImageLoadState) {
-                    case .loading:
-                      return LoadingWidget(width: w, height: h);
-                    case .completed:
-                      return ExtendedRawImage(
-                        image: state.extendedImageInfo?.image,
-                        fit: .cover,
-                      ).fadeIn();
-                    case .failed:
-                      return const Icon(Icons.broken_image_rounded);
-                  }
-                },
-              )
-            : ExtendedImage.file(
-                File(cover.path!),
-                fit: .cover,
-                width: w,
-                height: h,
-                cacheWidth: (constraints.maxHeight * 2.16).ceil(),
-                clearMemoryCacheIfFailed: true,
-                loadStateChanged: (state) {
-                  switch (state.extendedImageLoadState) {
-                    case .loading:
-                      return LoadingWidget(width: w, height: h);
-                    case .completed:
-                      return ExtendedRawImage(
-                        image: state.extendedImageInfo?.image,
-                        fit: .cover,
-                      ).fadeIn();
-                    case .failed:
-                      return const Icon(Icons.broken_image_rounded);
-                  }
-                },
-              );
-        return ClipRRect(borderRadius: .circular(8), child: child);
-      },
-    );
+    if (!buildCover) {
+      return const SizedBox(width: _coverW, height: _coverH);
+    }
+    final child = cover.isRemote
+        ? ExtendedImage.network(
+            cover.url!,
+            headers: cover.headers,
+            fit: .cover,
+            width: _coverW,
+            height: _coverH,
+            cacheWidth: 162,
+            clearMemoryCacheIfFailed: true,
+            loadStateChanged: (state) {
+              switch (state.extendedImageLoadState) {
+                case .loading:
+                  return const LoadingWidget(width: _coverW, height: _coverH);
+                case .completed:
+                  return ExtendedRawImage(
+                    image: state.extendedImageInfo?.image,
+                    fit: .cover,
+                  ).fadeIn();
+                case .failed:
+                  return const Icon(Icons.broken_image_rounded);
+              }
+            },
+          )
+        : ExtendedImage.file(
+            File(cover.path!),
+            fit: .cover,
+            width: _coverW,
+            height: _coverH,
+            cacheWidth: 162,
+            clearMemoryCacheIfFailed: true,
+            loadStateChanged: (state) {
+              switch (state.extendedImageLoadState) {
+                case .loading:
+                  return const LoadingWidget(width: _coverW, height: _coverH);
+                case .completed:
+                  return ExtendedRawImage(
+                    image: state.extendedImageInfo?.image,
+                    fit: .cover,
+                  ).fadeIn();
+                case .failed:
+                  return const Icon(Icons.broken_image_rounded);
+              }
+            },
+          );
+    return ClipRRect(borderRadius: .circular(8), child: child);
   }
 
   Widget _buildMangaInfo() {
@@ -130,7 +130,7 @@ class MangaListTileCard extends StatelessWidget {
       maxLines: 2,
       overflow: .ellipsis,
       textAlign: .start,
-      style: UiConfig.mangaCardTitleStyle,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3),
     );
   }
 
@@ -138,13 +138,7 @@ class MangaListTileCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: .spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(Icons.image_rounded, size: 13, color: Colors.grey.shade500),
-            const SizedBox(width: 3),
-            Text(AppStrings.pageCountP(manga.pageCount), style: UiConfig.listTileSubtitleStyle),
-          ],
-        ),
+        Text(AppStrings.pageCountP(manga.pageCount), style: UiConfig.listTileSubtitleStyle),
         Text(
           FileUtil.formatFileSize(manga.size),
           style: UiConfig.listTileSubtitleStyle,

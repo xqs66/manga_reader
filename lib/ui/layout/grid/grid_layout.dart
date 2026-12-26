@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:manga_reader/config/ui_config.dart';
 
 /// Abstract grid layout shared by both manga and group folder grids.
@@ -43,7 +42,7 @@ abstract class GridLayout extends StatelessWidget {
           return ListView.builder(
             padding: .only(top: UiConfig.gridCardPadding),
             itemCount: rowCount,
-            scrollCacheExtent: const ScrollCacheExtent.viewport(0.8),
+            cacheExtent: 800,
             itemBuilder: (_, rowIndex) {
               final start = rowIndex * columns;
               final rowChildren = <Widget>[];

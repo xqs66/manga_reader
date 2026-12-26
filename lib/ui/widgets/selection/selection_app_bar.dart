@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 
 class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedCount;
@@ -22,17 +23,15 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       leading: IconButton(
         onPressed: onClear,
-        icon: const Icon(Icons.close_rounded),
+        icon: const AppIcon(AppIcons.close),
       ),
       title: Text(AppStrings.selectedCountLabel(selectedCount, itemLabel)),
-      centerTitle: true,
+      centerTitle: false,
       actions: [
         if (onSelectAll != null)
           IconButton(
             onPressed: onSelectAll,
-            icon: Icon(
-              isAllSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
-            ),
+            icon: AppIcon(isAllSelected ? AppIcons.close : AppIcons.check),
             tooltip: isAllSelected ? AppStrings.deselectAll : AppStrings.selectAll,
           ),
       ],

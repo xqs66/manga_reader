@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_tile_card.dart';
 import 'package:manga_reader/ui/widgets/path_selector_tile.dart';
@@ -65,9 +66,9 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
             ? AppStrings.selectedMangaCount(_state.selectedMangas.length)
             : AppStrings.archiveMangas),
       ),
-      centerTitle: true,
+      centerTitle: false,
       leading: hasSelection
-          ? IconButton(onPressed: _controller.clearSelection, icon: const Icon(Icons.close_rounded))
+          ? IconButton(onPressed: _controller.clearSelection, icon: const AppIcon(AppIcons.close))
           : null,
     );
   }
@@ -106,7 +107,7 @@ class _ArchiveMangasPageState extends State<ArchiveMangasPage> {
     }
     return ListView.builder(
       controller: _state.scrollController,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
       itemCount: _state.mangas.length,
       itemBuilder: (_, index) {
         final manga = _state.mangas[index];

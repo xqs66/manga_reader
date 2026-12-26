@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/enums/sort_mode.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 
 class SortSheet extends StatelessWidget {
   final MangasPageController controller;
@@ -9,20 +11,16 @@ class SortSheet extends StatelessWidget {
   const SortSheet({super.key, required this.controller});
 
   static const _options = [
-    (SortMode.title, AppStrings.title, Icons.sort_by_alpha_rounded),
-    (SortMode.lastRead, AppStrings.lastReadTime, Icons.access_time_rounded),
-    (
-      SortMode.modifiedTime,
-      AppStrings.modifiedTime,
-      Icons.edit_calendar_rounded,
-    ),
-    (SortMode.pageCount, AppStrings.pageCount, Icons.filter_list_rounded),
-    (SortMode.random, AppStrings.random, Icons.shuffle_rounded),
+    (SortMode.title, AppStrings.title),
+    (SortMode.lastRead, AppStrings.lastReadTime),
+    (SortMode.modifiedTime, AppStrings.modifiedTime),
+    (SortMode.pageCount, AppStrings.pageCount),
+    (SortMode.random, AppStrings.random),
   ];
 
   /// Only offer the option when the list actually carries filesystem times —
   /// an older LAN server may not send the field.
-  List<(SortMode, String, IconData)> get _visibleOptions =>
+  List<(SortMode, String)> get _visibleOptions =>
       controller.state.mangas.isEmpty ||
               controller.state.mangas.any((m) => m.modifiedTime != null)
       ? _options
@@ -39,9 +37,8 @@ class SortSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? const Color(0xFF2C2C2C)
-        : Theme.of(context).colorScheme.surfaceContainerHighest;
+    final bg = isDark ? UiConfig.bgDark : UiConfig.bg;
+    final line = isDark ? UiConfig.lineDark : UiConfig.line;
 
     return StatefulBuilder(
       builder: (ctx, setState) {
@@ -54,13 +51,13 @@ class SortSheet extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     color: bg,
-                    borderRadius: .circular(14),
+                    borderRadius: .circular(16),
+                    border: Border.all(color: line),
                   ),
                   child: Column(
                     mainAxisSize: .min,
                     children: [
                       _buildHeader(isDark),
-                      const Divider(height: 1),
                       ..._visibleOptions.map(
                         (opt) => _buildOption(context, opt, isDark, setState),
                       ),
@@ -91,7 +88,7 @@ class SortSheet extends StatelessWidget {
 
   Widget _buildOption(
     BuildContext context,
-    (SortMode, String, IconData) opt,
+    (SortMode, String) opt,
     bool isDark,
     StateSetter setState,
   ) {
@@ -105,51 +102,33 @@ class SortSheet extends StatelessWidget {
         controller.handleSort(mode);
         setState(() {});
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            Icon(
-              opt.$3,
-              size: 20,
-              color: isCurrent
-                  ? primary
-                  : (isDark ? Colors.white54 : Colors.black54),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                opt.$2,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: isCurrent ? primary : textColor,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: isDark ? UiConfig.lineDark : UiConfig.line),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  opt.$2,
+                  textAlign: .center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                    color: isCurrent ? primary : textColor,
+                  ),
                 ),
               ),
-            ),
-            if (isCurrent) _buildIndicator(mode, primary),
-          ],
+              if (isCurrent) AppIcon(AppIcons.check, size: 16, color: primary),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildIndicator(SortMode mode, Color primary) {
-    return Row(
-      mainAxisSize: .min,
-      children: [
-        if (mode != SortMode.random)
-          Icon(
-            controller.state.sortAscending
-                ? Icons.arrow_upward_rounded
-                : Icons.arrow_downward_rounded,
-            size: 18,
-            color: primary,
-          ),
-        if (mode == SortMode.random)
-          Icon(Icons.refresh_rounded, size: 18, color: primary),
-        const SizedBox(width: 8),
-        Icon(Icons.check_rounded, size: 20, color: primary),
-      ],
-    );
-  }
 }

@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 
 import 'reading_history_page_controller.dart';
@@ -37,30 +39,57 @@ class ReadingHistoryPage extends StatelessWidget {
           }
           return ListView.builder(
             itemCount: state.historyItems.length,
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
             itemBuilder: (context, index) {
               final manga = state.historyItems[index];
-              return ListTile(
+              return InkWell(
                 onTap: () => controller.openManga(manga),
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 52,
-                    height: 72,
-                    child: _buildCover(manga.cover.path),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Theme.of(context).dividerColor),
+                    ),
                   ),
-                ),
-                title: Text(
-                  manga.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    _buildSubtitle(manga),
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: .circular(8),
+                          child: SizedBox(
+                            width: 54,
+                            height: 76,
+                            child: _buildCover(manga.cover.path),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: .start,
+                            children: [
+                              Text(
+                                manga.title,
+                                maxLines: 2,
+                                overflow: .ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _buildSubtitle(manga),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: UiConfig.mute,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -75,29 +104,29 @@ class ReadingHistoryPage extends StatelessWidget {
     if (coverPath != null && File(coverPath).existsSync()) {
       return ExtendedImage.file(
         File(coverPath),
-        fit: BoxFit.cover,
-        width: 52,
-        height: 72,
-        cacheWidth: 150,
+        fit: .cover,
+        width: 54,
+        height: 76,
+        cacheWidth: 162,
         clearMemoryCacheIfFailed: true,
         loadStateChanged: (state) {
           return switch (state.extendedImageLoadState) {
             LoadState.loading =>
-              Container(color: Colors.grey.shade200),
+              Container(color: UiConfig.chip),
             LoadState.completed =>
-              ExtendedRawImage(image: state.extendedImageInfo?.image, fit: BoxFit.cover),
+              ExtendedRawImage(image: state.extendedImageInfo?.image, fit: .cover),
             LoadState.failed =>
               Container(
-                color: Colors.grey.shade200,
-                child: Icon(Icons.broken_image_rounded, color: Colors.grey.shade400, size: 28),
+                color: UiConfig.chip,
+                child: const Icon(Icons.broken_image_rounded, color: UiConfig.mute, size: 28),
               ),
           };
         },
       );
     }
     return Container(
-      color: Colors.grey.shade200,
-      child: Icon(Icons.book_rounded, color: Colors.grey.shade400, size: 28),
+      color: UiConfig.chip,
+      child: const Center(child: AppIcon(AppIcons.book, color: UiConfig.mute, size: 22)),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/settings/read_setting.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/styled_menu.dart';
 
 class ReadSettingsPage extends StatelessWidget {
@@ -25,13 +26,13 @@ class ReadSettingsPage extends StatelessWidget {
       () => Scaffold(
         appBar: AppBar(
           title: const Text(AppStrings.readingSettings),
-          centerTitle: true,
+          centerTitle: false,
           automaticallyImplyLeading: !isBottomSheet,
           leading: isBottomSheet
               ? null
               : IconButton(
                   onPressed: Get.back,
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const AppIcon(AppIcons.back),
                 ),
         ),
         body: ListView(

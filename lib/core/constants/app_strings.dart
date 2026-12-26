@@ -27,6 +27,7 @@ class AppStrings {
   static const list = '列表';
   static const random = '随机';
   static const group = '分组';
+  static const allWorks = '全部';
   static const name = '名称';
   static const title = '标题';
   static const type = '类型';

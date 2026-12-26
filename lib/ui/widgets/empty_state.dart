@@ -20,12 +20,12 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(icon, size: 56, color: Colors.grey.shade400),
+          Icon(icon, size: 56, color: const Color(0xFF8B98A5)),
           const SizedBox(height: 12),
-          Text(title, style: TextStyle(fontSize: 15, color: Colors.grey.shade500)),
+          Text(title, style: const TextStyle(fontSize: 15, color: Color(0xFF536471))),
           if (subtitle != null) ...[
             const SizedBox(height: 8),
-            Text(subtitle!, style: TextStyle(fontSize: 13, color: Colors.grey.shade400)),
+            Text(subtitle!, style: const TextStyle(fontSize: 13, color: Color(0xFF8B98A5))),
           ],
           if (action != null) ...[
             const SizedBox(height: 16),

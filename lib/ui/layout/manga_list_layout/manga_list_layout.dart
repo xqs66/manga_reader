@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/settings/read_setting.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_view.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_view.dart';
@@ -15,27 +16,37 @@ mixin MangaListLayout<C extends MangaListLayoutController,
   S get state;
 
   Widget buildSearchBox() {
-    return TextField(
-      autofocus: true,
-      controller: state.searchTextController,
-      onChanged: (_) => controller.handleSearch(),
-      style: const TextStyle(fontSize: 15),
-      decoration: InputDecoration(
-        hintText: AppStrings.searchHint,
-        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-        contentPadding: .symmetric(vertical: 8),
-        suffixIcon: state.searchTextController.text.isNotEmpty
-            ? IconButton(
-                onPressed: () {
-                  state.searchTextController.clear();
-                  controller.handleSearch();
-                },
-                icon: const Icon(Icons.clear_rounded, size: 20),
-              )
-            : null,
-        border: .none,
-        isDense: true,
-      ),
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return TextField(
+          autofocus: true,
+          controller: state.searchTextController,
+          onChanged: (_) => controller.handleSearch(),
+          style: const TextStyle(fontSize: 15),
+          decoration: InputDecoration(
+            hintText: AppStrings.searchHint,
+            hintStyle: const TextStyle(color: Color(0xFF536471), fontSize: 14),
+            filled: true,
+            fillColor: isDark ? const Color(0xFF22303C) : const Color(0xFFEFF3F4),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            border: OutlineInputBorder(
+              borderRadius: .circular(999),
+              borderSide: BorderSide.none,
+            ),
+            suffixIcon: state.searchTextController.text.isNotEmpty
+                ? IconButton(
+                    onPressed: () {
+                      state.searchTextController.clear();
+                      controller.handleSearch();
+                    },
+                    icon: const AppIcon(AppIcons.close, size: 16),
+                  )
+                : null,
+            isDense: true,
+          ),
+        );
+      },
     );
   }
 
@@ -43,7 +54,7 @@ mixin MangaListLayout<C extends MangaListLayoutController,
     return AppBar(
       leading: IconButton(
         onPressed: controller.toggleSearchMode,
-        icon: const Icon(Icons.arrow_back_rounded),
+        icon: const AppIcon(AppIcons.back),
       ),
       title: buildSearchBox(),
     );

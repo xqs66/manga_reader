@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:manga_reader/config/ui_config.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 
 class ThemeConfig {
   static ThemeData light = _buildTheme(.light);
@@ -7,65 +9,113 @@ class ThemeConfig {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
+    final ink = isDark ? UiConfig.inkDark : UiConfig.ink;
+    final mute = isDark ? UiConfig.muteDark : UiConfig.mute;
+    final bg = isDark ? UiConfig.bgDark : UiConfig.bg;
+    final line = isDark ? UiConfig.lineDark : UiConfig.line;
+
     return ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF5C6BC0),
+        seedColor: UiConfig.primaryColor,
         brightness: brightness,
+        primary: UiConfig.primaryColor,
+        surface: bg,
+        onSurface: ink,
       ),
-      scaffoldBackgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF8F9FA),
+      scaffoldBackgroundColor: bg,
+      dividerColor: line,
       appBarTheme: AppBarTheme(
         surfaceTintColor: Colors.transparent,
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        foregroundColor: isDark
-            ? const Color(0xFFE0E0E0)
-            : const Color(0xFF1A1A1A),
-        scrolledUnderElevation: 2,
-        shadowColor: isDark ? Colors.black38 : Colors.black12,
-        elevation: 1,
-        centerTitle: true,
+        backgroundColor: bg,
+        foregroundColor: ink,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        centerTitle: false,
+        titleSpacing: 16,
         titleTextStyle: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: isDark ? const Color(0xFFE0E0E0) : const Color(0xFF1A1A1A),
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          color: ink,
         ),
+        iconTheme: IconThemeData(color: ink, size: 18),
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const AppIcon(AppIcons.back),
+        closeButtonIconBuilder: (_) => const AppIcon(AppIcons.close),
       ),
       bottomAppBarTheme: BottomAppBarThemeData(
-        elevation: 4,
-        shadowColor: Colors.black26,
+        elevation: 0,
+        shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: bg,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        elevation: 4,
-        shadowColor: Colors.black26,
+        elevation: 0,
+        shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        indicatorColor: const Color(
-          0xFF5C6BC0,
-        ).withValues(alpha: isDark ? 0.2 : 0.12),
+        backgroundColor: bg,
+        indicatorColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDark ? const Color(0xFFE0E0E0) : null,
+            return const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: UiConfig.primaryColor,
             );
           }
-          return TextStyle(
-            fontSize: 12,
-            color: isDark ? const Color(0xFFBDBDBD) : null,
-          );
+          return TextStyle(fontSize: 11, color: mute);
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: UiConfig.primaryColor, size: 22);
+          }
+          return IconThemeData(color: mute, size: 22);
         }),
       ),
       cardTheme: CardThemeData(
-        elevation: isDark ? 1 : 2,
-        shadowColor: isDark ? Colors.black38 : Colors.black26,
+        elevation: 0,
+        shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-        color: isDark ? const Color(0xFF2C2C2C) : null,
+        shape: RoundedRectangleBorder(
+          borderRadius: .circular(12),
+          side: BorderSide(color: line),
+        ),
+        color: bg,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: bg,
+        selectedColor: UiConfig.primaryColor,
+        side: BorderSide(color: line),
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: mute,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: .circular(16)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: UiConfig.primaryColor,
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: UiConfig.primaryColor,
+        foregroundColor: Colors.white,
       ),
     );
   }

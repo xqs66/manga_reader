@@ -22,43 +22,54 @@ class PathSelectorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mute = isDark ? UiConfig.muteDark : UiConfig.mute;
+    final ink = Theme.of(context).colorScheme.onSurface;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: .circular(10),
+        borderRadius: .circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: .circular(10),
+            borderRadius: .circular(12),
             border: .all(
               color: isSelected
-                  ? UiConfig.primaryColor.withValues(alpha: 0.4)
-                  : Colors.grey.shade300,
+                  ? const Color(0xFFB9DDF7)
+                  : Theme.of(context).dividerColor,
             ),
             color: isSelected
-                ? UiConfig.primaryColor.withValues(alpha: 0.04)
-                : Colors.grey.shade50,
+                ? (isDark ? UiConfig.primarySoftDark : const Color(0xFFF3FAFF))
+                : Theme.of(context).scaffoldBackgroundColor,
           ),
           child: Row(
             children: [
-              if (label != null) ...[
-                Text(label!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                const SizedBox(width: 8),
-              ],
-              Icon(icon,
-                  size: 20,
-                  color: isSelected ? UiConfig.primaryColor : Colors.grey.shade500),
-              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  isSelected ? path!.displayPath() : hint,
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isSelected ? Colors.black87 : Colors.grey.shade500,
-                  ),
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    if (label != null)
+                      Text(
+                        label!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: mute,
+                        ),
+                      ),
+                    if (label != null) const SizedBox(height: 3),
+                    Text(
+                      isSelected ? path!.displayPath() : hint,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? ink : mute,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Icon(
@@ -66,7 +77,7 @@ class PathSelectorTile extends StatelessWidget {
                     ? Icons.check_circle_rounded
                     : Icons.add_circle_outline_rounded,
                 size: 20,
-                color: isSelected ? UiConfig.primaryColor : Colors.grey.shade400,
+                color: isSelected ? UiConfig.primaryColor : mute,
               ),
             ],
           ),

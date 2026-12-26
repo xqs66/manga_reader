@@ -21,6 +21,7 @@ class MangaGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = GridLayout.coverHeight(width);
+    final line = Theme.of(context).dividerColor;
 
     return GestureDetector(
       onTap: onTap,
@@ -31,24 +32,43 @@ class MangaGridCard extends StatelessWidget {
           mainAxisSize: .min,
           crossAxisAlignment: .start,
           children: [
-            ClipRRect(
-              borderRadius: .circular(10),
-              child: SizedBox(
-                width: width,
-                height: h,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    GridCoverImage(
-                      path: manga.cover.path,
-                      url: manga.cover.url,
-                      headers: manga.cover.headers,
-                      width: width,
-                      height: h,
-                    ),
-                    _pageBadge(),
-                    _titleOverlay(h),
-                  ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: .circular(12),
+                border: Border.all(color: line),
+              ),
+              child: ClipRRect(
+                borderRadius: .circular(12),
+                child: SizedBox(
+                  width: width,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GridCoverImage(
+                        path: manga.cover.path,
+                        url: manga.cover.url,
+                        headers: manga.cover.headers,
+                        width: width,
+                        height: h,
+                      ),
+                      _pageBadge(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 36,
+              child: Text(
+                manga.title,
+                maxLines: 2,
+                overflow: .ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
                 ),
               ),
             ),
@@ -60,40 +80,24 @@ class MangaGridCard extends StatelessWidget {
 
   Widget _pageBadge() {
     return Positioned(
-      top: 6,
-      left: 6,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: .circular(4)),
-        child: Text(
-          AppStrings.pageCountP(manga.pageCount),
-          style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500),
+      top: 8,
+      left: 8,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0x990F1419),
+          borderRadius: .circular(6),
         ),
-      ),
-    );
-  }
-
-  Widget _titleOverlay(double height) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: Container(
-        height: height * 0.26,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Color(0xCC000000)],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Text(
+            AppStrings.pageCountP(manga.pageCount),
+            style: const TextStyle(
+              fontSize: 10,
+              letterSpacing: 0.4,
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-        alignment: .bottomLeft,
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
-        child: Text(
-          manga.title,
-          maxLines: 2,
-          overflow: .ellipsis,
-          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500, height: 1.3),
         ),
       ),
     );

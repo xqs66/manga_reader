@@ -9,6 +9,7 @@ import 'package:manga_reader/ui/widgets/dialogs/common_dialog.dart';
 import 'package:manga_reader/ui/widgets/empty_state.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_card.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_tile_card.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/path_selector_tile.dart';
 
 import 'merge_mangas_page_controller.dart';
@@ -78,20 +79,20 @@ class MergeMangasPage extends StatelessWidget
           builder: (_) => state.hasSelectedManga
               ? IconButton(
                   onPressed: controller.cancelSelected,
-                  icon: const Icon(Icons.clear),
+                  icon: const AppIcon(AppIcons.close),
                 )
               : const SizedBox.shrink(),
         ),
         IconButton(
           onPressed: controller.toggleSearchMode,
-          icon: const Icon(Icons.search_rounded),
+          icon: const AppIcon(AppIcons.search),
         ),
         IconButton(
           onPressed: controller.toggleLayoutMode,
-          icon: Icon(
+          icon: AppIcon(
             readSetting.bookshelfLayout.value == BookshelfLayout.grid
-                ? Icons.view_list_rounded
-                : Icons.grid_view_rounded,
+                ? AppIcons.list
+                : AppIcons.grid,
           ),
           tooltip: readSetting.bookshelfLayout.value == BookshelfLayout.grid
               ? AppStrings.switchToList
@@ -135,8 +136,8 @@ class MergeMangasPage extends StatelessWidget
             ),
             if (isSelected)
               Positioned(
-                top: 6,
-                right: 6,
+                top: 8,
+                right: 8,
                 child: Container(
                   width: 24,
                   height: 24,
@@ -307,7 +308,7 @@ class MergeMangasPage extends StatelessWidget
                     _buildMergeDialog(),
                     barrierDismissible: false,
                   ),
-                  icon: const Icon(Icons.merge_rounded, size: 20),
+                  icon: const AppIcon(AppIcons.merge, size: 18, color: Colors.white),
                   label: const Text(AppStrings.startMerge),
                 ),
               ],

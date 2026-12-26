@@ -18,7 +18,7 @@ abstract class ListLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       controller: scrollController,
-      padding: const .symmetric(vertical: 8),
+      padding: const .fromLTRB(16, 4, 16, 18),
       itemCount: itemCount,
       itemExtent: itemExtent,
       itemBuilder: (context, index) => buildItem(context, index),

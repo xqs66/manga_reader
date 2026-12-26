@@ -7,6 +7,7 @@ import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/service/log_service.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/list_page.dart';
 
 class MorePage extends ListPage {
@@ -16,27 +17,30 @@ class MorePage extends ListPage {
   String get title => AppStrings.more;
 
   @override
+  bool get largeTitle => true;
+
+  @override
   List<Widget> buildItems(BuildContext context) {
     return [
       section(
         AppStrings.manage,
         card([
           tile(
-            icon: Icons.folder_open_rounded,
+            icon: AppIcons.folder,
             title: AppStrings.pathManage,
             subtitle: AppStrings.pathManageSubtitle,
             color: Colors.blue,
             onTap: () => Get.toNamed(Routes.morePaths),
           ),
           tile(
-            icon: Icons.folder_rounded,
+            icon: AppIcons.grid,
             title: AppStrings.groupManage,
             subtitle: AppStrings.groupManageSubtitle,
             color: Colors.orange,
             onTap: () => Get.toNamed(Routes.moreGroupManage),
           ),
           tile(
-            icon: Icons.cleaning_services_rounded,
+            icon: AppIcons.trash,
             title: AppStrings.cacheManage,
             subtitle: AppStrings.cacheManageSubtitle,
             color: Colors.cyan,
@@ -49,14 +53,14 @@ class MorePage extends ListPage {
         AppStrings.data,
         card([
           tile(
-            icon: Icons.history_rounded,
+            icon: AppIcons.history,
             title: AppStrings.readingHistory,
             subtitle: AppStrings.readingHistorySubtitle,
             color: Colors.purple,
             onTap: () => Get.toNamed(Routes.moreHistory),
           ),
           tile(
-            icon: Icons.bar_chart_rounded,
+            icon: AppIcons.chart,
             title: AppStrings.readingStats,
             subtitle: AppStrings.readingStatsSubtitle,
             color: Colors.deepOrange,
@@ -69,7 +73,7 @@ class MorePage extends ListPage {
         AppStrings.lan,
         card([
           tile(
-            icon: Icons.wifi_rounded,
+            icon: AppIcons.wifi,
             title: AppStrings.lanService,
             subtitle: AppStrings.lanServiceSubtitle,
             color: Colors.green,
@@ -82,7 +86,7 @@ class MorePage extends ListPage {
         AppStrings.settings,
         card([
           tile(
-            icon: Icons.settings_rounded,
+            icon: AppIcons.settings,
             title: AppStrings.settings,
             subtitle: AppStrings.appSettings,
             color: Colors.indigo,
@@ -95,7 +99,7 @@ class MorePage extends ListPage {
         AppStrings.about,
         card([
           tile(
-            icon: Icons.info_outline_rounded,
+            icon: AppIcons.info,
             title: AppStrings.about,
             subtitle: 'v1.0.0',
             color: Colors.teal,
@@ -108,7 +112,7 @@ class MorePage extends ListPage {
         AppStrings.logs,
         card([
           tile(
-            icon: Icons.share_rounded,
+            icon: AppIcons.share,
             title: AppStrings.exportLogs,
             subtitle: AppStrings.exportLogsSubtitle,
             color: Colors.brown,
