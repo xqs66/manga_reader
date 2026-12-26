@@ -31,7 +31,9 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 .agents/
-.claude/
+.claude/*
+!.claude/rules/
+!.claude/rules/**
 /build/
 build_output/
 /coverage/
@@ -47,7 +49,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 android/.kotlin/sessions/kotlin-compiler-1778995123066346059.salive
-CLAUDE.md
 docs/
 tmp
 .gitignore
