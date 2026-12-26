@@ -1,1 +1,1 @@
-enum SortMode { title, lastRead, pageCount, random }
+enum SortMode { title, lastRead, pageCount, random, modifiedTime }

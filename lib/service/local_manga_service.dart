@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart' as a;
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:xml/xml.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get_rx/get_rx.dart';
@@ -144,6 +145,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         type: 1,
         parentPath: dirOfManga.parent.path,
         mangaRecord: mangaRecord,
+        modifiedTime: dirOfManga.statSync().modified,
         shouldUpdate: countChanged || coverChanged,
       );
     } catch (e) {
@@ -176,9 +178,10 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
           await cacheDir.create(recursive: true);
         }
 
-        final coverFile = File(join(cacheDir.path, imageEntries.first.name));
+        final coverFile = _cachedZipImage(cacheDir, imageEntries.first.name);
         coverPath = coverFile.path;
         if (!await coverFile.exists()) {
+          await coverFile.parent.create(recursive: true);
           await coverFile.writeAsBytes(reader.readEntryContent(imageEntries.first));
         }
       } finally {
@@ -195,6 +198,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         type: 2,
         parentPath: dirname(zipFile.path),
         mangaRecord: mangaRecord,
+        modifiedTime: zipFile.statSync().modified,
         shouldUpdate: mangaRecord != null &&
             (mangaRecord.pageCount != pageCount ||
                 mangaRecord.coverPath != coverPath),
@@ -246,6 +250,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         type: 3,
         parentPath: dirname(epubFile.path),
         mangaRecord: mangaRecord,
+        modifiedTime: epubFile.statSync().modified,
         shouldUpdate: mangaRecord != null &&
             (mangaRecord.pageCount != pageCount ||
                 mangaRecord.coverPath != coverPath),
@@ -317,6 +322,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     required int type,
     required String parentPath,
     required MangaData? mangaRecord,
+    DateTime? modifiedTime,
     bool shouldUpdate = false,
   }) async {
     final result = Manga(
@@ -324,8 +330,9 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       path: path,
       cover: LocalImage(path: coverPath),
       title: title,
-      lastReadPage: mangaRecord?.lastReadPage ?? 0,
+      lastReadPage: (mangaRecord?.lastReadPage ?? 0).clamp(0, pageCount - 1),
       lastReadTime: mangaRecord?.lastReadTime,
+      modifiedTime: modifiedTime,
       groupName: mangaRecord?.groupName ?? Constants.defaultGroupName,
       pageCount: pageCount,
       size: size,
@@ -348,6 +355,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         coverPath: Value(result.cover.path!),
         size: Value(result.size),
         pageCount: Value(result.pageCount),
+        lastReadPage: Value(result.lastReadPage),
       ));
     }
     return result;
@@ -422,7 +430,37 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     return total;
   }
 
-  /// Archive mangas to ZIP files. Returns number of successfully archived.
+  /// Only remove originals after reading back every page of the new ZIP.
+  Future<File> _packImages(Directory dir, List<File> files) async {
+    final zip = File('${dir.path}.zip');
+    await zip.create(exclusive: true);
+    try {
+      final archive = a.Archive();
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        archive.addFile(a.ArchiveFile(basename(file.path), bytes.length, bytes));
+      }
+      await zip.writeAsBytes(a.ZipEncoder().encode(archive), flush: true);
+      final reader = await ZipReader.open(zip);
+      try {
+        final entries = {for (final e in reader.readEntries()) e.name: e};
+        for (final file in files) {
+          final entry = entries[basename(file.path)];
+          if (entry == null ||
+              !listEquals(reader.readEntryContent(entry), await file.readAsBytes())) {
+            throw FileSystemException('ZIP verification failed', file.path);
+          }
+        }
+      } finally {
+        reader.close();
+      }
+      return zip;
+    } catch (_) {
+      await zip.delete();
+      rethrow;
+    }
+  }
+
   /// Archive mangas in-place: each manga's folder is zipped to
   /// `<mangaPath>.zip`, then the source folder is deleted after verification.
   Future<int> archiveMangasInPlace(
@@ -433,39 +471,40 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     for (var i = 0; i < mangas.length; i++) {
       final manga = mangas[i];
       try {
-        final archive = a.Archive();
-        final images = await getMangaImagesAsync(manga);
-        for (final image in images) {
-          final file = File(image.path!);
-          final bytes = await file.readAsBytes();
-          archive.addFile(a.ArchiveFile(basename(image.path!), bytes.length, bytes));
+        final dir = Directory(manga.path);
+        if (await File('${dir.path}.zip').exists()) continue;
+        final entries = await dir.list(followLinks: false).toList();
+        if (entries.isEmpty || entries.any((e) => e is! File || !e.isImageExtension)) {
+          continue;
         }
-        final zipData = a.ZipEncoder().encode(archive);
-        final zipPath = '${manga.path}.zip';
-        await File(zipPath).writeAsBytes(zipData);
-
-        // Verify ZIP before deleting source
-        final zipFile = File(zipPath);
-        if (await zipFile.exists() && await zipFile.length() > 0) {
-          await FileUtil.deleteDir(Directory(manga.path));
-          await MangaDao.deleteManga(manga.id.value);
-
-          // Update in-memory cache: remove old manga, add new ZIP manga
-          for (final entry in settingPath2Mangas.entries) {
-            entry.value.removeWhere((m) => m.id == manga.id);
-          }
-          final zipManga = await _loadZipManga(zipFile);
-          if (zipManga != null) {
-            final parentDir = dirname(zipFile.path);
-            if (settingPath2Mangas.containsKey(parentDir)) {
-              settingPath2Mangas[parentDir]!.add(zipManga);
-            }
-          }
-          successCount++;
+        final files = entries.cast<File>();
+        final zipFile = await _packImages(dir, files);
+        final zipManga = await _loadZipManga(zipFile);
+        if (zipManga == null || zipManga.pageCount != files.length) continue;
+        final page = manga.lastReadPage.clamp(0, files.length - 1);
+        await MangaDao.updateManga(MangaCompanion(
+          id: Value(zipManga.id.value),
+          lastReadPage: Value(page),
+          lastReadTime: Value(manga.lastReadTime),
+          groupName: Value(manga.groupName),
+        ));
+        for (final file in files) {
+          await file.delete();
         }
-        onProgress?.call(i + 1, mangas.length);
+        await dir.delete();
+        await MangaDao.deleteManga(manga.id.value);
+        final cached = settingPath2Mangas[dir.parent.path];
+        cached?.removeWhere((m) => m.id == manga.id || m.id == zipManga.id);
+        cached?.add(zipManga.copyWith(
+          lastReadPage: page,
+          lastReadTime: manga.lastReadTime,
+          groupName: manga.groupName,
+        ));
+        successCount++;
       } catch (e) {
         LogUtil.e(AppStrings.archiveFail(manga.title), error: e);
+      } finally {
+        onProgress?.call(i + 1, mangas.length);
       }
     }
     return successCount;
@@ -504,6 +543,14 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     }).toList();
   }
 
+  File _cachedZipImage(Directory cacheDir, String name) {
+    final path = normalize(join(cacheDir.path, name.replaceAll('\\', '/')));
+    if (!isWithin(cacheDir.path, path)) {
+      throw const FormatException('Invalid ZIP image path');
+    }
+    return File(path);
+  }
+
   List<LocalImage> _getZipMangaImagesSync(File zipFile) {
     final bytes = zipFile.readAsBytesSync();
     final archive = a.ZipDecoder().decodeBytes(bytes);
@@ -517,8 +564,11 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     );
     if (!cacheDir.existsSync()) cacheDir.createSync(recursive: true);
     return entries.map((e) {
-      final outFile = File(join(cacheDir.path, e.name));
-      if (!outFile.existsSync()) outFile.writeAsBytesSync(e.content as List<int>);
+      final outFile = _cachedZipImage(cacheDir, e.name);
+      if (!outFile.existsSync()) {
+        outFile.parent.createSync(recursive: true);
+        outFile.writeAsBytesSync(e.content as List<int>);
+      }
       return LocalImage(path: outFile.path);
     }).toList();
   }
@@ -552,8 +602,11 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     if (!await cacheDir.exists()) await cacheDir.create(recursive: true);
     final result = <LocalImage>[];
     for (final e in entries) {
-      final outFile = File(join(cacheDir.path, e.name));
-      if (!await outFile.exists()) await outFile.writeAsBytes(e.content as List<int>);
+      final outFile = _cachedZipImage(cacheDir, e.name);
+      if (!await outFile.exists()) {
+        await outFile.parent.create(recursive: true);
+        await outFile.writeAsBytes(e.content as List<int>);
+      }
       result.add(LocalImage(path: outFile.path));
     }
     return result;
@@ -585,6 +638,12 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     bool outputAsZip = false,
     void Function(int current, int total)? onProgress,
   }) async {
+    // Refuse to reuse an existing non-empty directory: in ZIP mode the
+    // intermediate directory is recursively deleted after packing, so merging
+    // into a pre-existing folder would destroy its original contents.
+    if (await output.exists() && !await output.list().isEmpty) {
+      throw Exception(AppStrings.outputDirNotEmpty);
+    }
     output = await output.create(recursive: true);
 
     final totalCount = mangas.fold(0, (sum, m) => sum + m.pageCount);
@@ -606,20 +665,11 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       }
 
       if (outputAsZip) {
-        final archive = a.Archive();
         final files = output.listSync().whereType<File>().where((f) => f.isImageExtension).toList()
           ..sort(FileUtil.naturalCompareFileOrDir);
-        for (final f in files) {
-          final bytes = await f.readAsBytes();
-          archive.addFile(a.ArchiveFile(basename(f.path), bytes.length, bytes));
-        }
-        final zipData = a.ZipEncoder().encode(archive);
-        final zipPath = '${output.path}.zip';
-        await File(zipPath).writeAsBytes(zipData);
+        final zipFile = await _packImages(output, files);
         await output.delete(recursive: true);
-        final manga = await _loadZipManga(File(zipPath));
-        if (manga != null) return manga;
-        return loadManga(Directory(zipPath));
+        return _loadZipManga(zipFile);
       }
 
       return loadManga(output);

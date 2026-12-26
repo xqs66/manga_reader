@@ -15,7 +15,7 @@ class FileUtil {
   static Future<Directory?> selectDir() async {
     try {
       final path = await FilePicker.platform.getDirectoryPath();
-      return Directory(path ?? '');
+      return path == null || path.isEmpty ? null : Directory(path);
     } on Exception catch (e, stackTrace) {
       LogUtil.e(Constants.selectDirFailed, error: e, stackTrace: stackTrace);
       return null;

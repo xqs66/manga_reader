@@ -8,6 +8,13 @@ class Manga {
   final int pageCount;
   final int lastReadPage;
   final DateTime? lastReadTime;
+
+  /// Filesystem modified time, recomputed on each scan (not persisted).
+  ///
+  /// Folder mangas use the directory's own mtime, which only changes when
+  /// entries are added, removed or renamed — editing an image in place does not
+  /// update it. ZIP/CBZ/EPUB mangas use the archive file's mtime.
+  final DateTime? modifiedTime;
   final int size;
   final String groupName;
   final LocalImage cover;
@@ -19,6 +26,7 @@ class Manga {
     required this.size,
     required this.lastReadPage,
     this.lastReadTime,
+    this.modifiedTime,
     required this.pageCount,
     required this.groupName,
     required this.cover,
@@ -32,6 +40,7 @@ class Manga {
     int? size,
     int? lastReadPage,
     DateTime? lastReadTime,
+    DateTime? modifiedTime,
     String? groupName,
     LocalImage? cover,
   }) {
@@ -42,6 +51,7 @@ class Manga {
       size: size ?? this.size,
       lastReadPage: lastReadPage ?? this.lastReadPage,
       lastReadTime: lastReadTime ?? this.lastReadTime,
+      modifiedTime: modifiedTime ?? this.modifiedTime,
       pageCount: pageCount ?? this.pageCount,
       groupName: groupName ?? this.groupName,
       cover: cover ?? this.cover,

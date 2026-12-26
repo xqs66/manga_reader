@@ -40,6 +40,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _controller.exitReader();
     super.dispose();
   }
 
@@ -69,12 +70,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           _state.onLayoutWidthChanged(constraints.maxWidth);
           final isStrip = readSetting.readingMode.value == ReadingMode.strip;
           return PopScope(
-            canPop: false,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) {
-                _controller.persistToDb();
-                Get.back();
-              }
+              if (didPop) _controller.exitReader();
             },
             child: _buildPageBody(isStrip),
           );
@@ -103,7 +100,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       builder: (_, handler) {
                         _controller.scrollState = handler;
                         return KeyedSubtree(
-                          key: ValueKey(isStrip ? 'strip' : 'page'),
+                          key: ObjectKey(_state.pageController),
                           child: isStrip ? _buildStripMode() : _buildPageMode(),
                         );
                       },
@@ -128,6 +125,15 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       id: _controller.loadingImagesId,
       builder: (_) {
         if (_state.readInfo.images.isNotEmpty) return const SizedBox.shrink();
+        if (_controller.loadFailed) {
+          return const Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Text(AppStrings.imageLoadFailedRetry,
+                  style: TextStyle(color: Colors.white)),
+            ),
+          );
+        }
         return const SizedBox.expand(
           child: Center(child: LoadingWidget(height: 48, width: 48)),
         );
@@ -174,6 +180,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     return GetBuilder<ReaderPageController>(
       id: _controller.imageListId,
       builder: (context) {
+        if (_state.readInfo.images.isEmpty) return const SizedBox.shrink();
         return PhotoViewGallery.builder(
           itemCount: 1,
           scrollDirection: Axis.vertical,
@@ -188,7 +195,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 itemCount: _state.readInfo.pageCount,
                 itemScrollController: _state.itemScrollController,
                 itemPositionsListener: _state.itemPositionsListener,
-                initialScrollIndex: _state.readInfo.lastReadIndex,
+                initialScrollIndex: _state.currentIndex,
                 initialAlignment: 0,
                 minCacheExtent: Get.height * 5,
                 itemBuilder: (context, index) => _buildImageItem(index),
@@ -236,7 +243,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   List<StyledAction> _imageActions(int index) {
     // Remote mangas don't support deleting pages on the client.
-    if (_state.readInfo.repo != null) return const [];
+    if (_state.readInfo.repo != null || _state.readInfo.images.length <= 1) return const [];
     return [
       StyledAction(
         label: AppStrings.deleteImage,
@@ -255,10 +262,11 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     final stored = _state.imageContainerSizes[index];
     final useStored =
         stored != null && (stored.width - constraints.maxWidth).abs() < 1.0;
+    final actions = _imageActions(index);
     return MangaImage(
       image: _state.readInfo.images[index],
-      onLongPress: _state.readInfo.repo != null ? () {} : null,
-      longPressActions: _imageActions(index),
+      onLongPress: actions.isEmpty ? () {} : null,
+      longPressActions: actions,
       height: useStored
           ? stored.height
           : constraints.maxWidth * UiConfig.defaultImageContainerRadio,
@@ -282,6 +290,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     return GetBuilder<ReaderPageController>(
       id: _controller.pageListId,
       builder: (_) {
+        if (_state.readInfo.images.isEmpty) return const SizedBox.shrink();
         return PhotoViewGallery.builder(
           scrollDirection: isHorizontal ? .horizontal : .vertical,
           reverse: isRTL,
@@ -446,6 +455,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         final isRTL = readSetting.readingMode.value.isRTL;
         final isDouble = readSetting.readingMode.value.isDoublePage;
         final pageCount = _state.readInfo.pageCount;
+        if (pageCount <= 0) return const SizedBox.shrink();
         final currentPage = _state.currentIndex;
         final atFirst = isDouble
             ? _controller.currentSpread == 0
@@ -597,6 +607,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     bool atLast = false,
   }) {
     final displayPage = currentPage + 1;
+    final nextPage = readSetting.readingMode.value.isDoublePage
+        ? _controller.leftOfSpread(_controller.currentSpread + 1)
+        : currentPage + 1;
 
     return Material(
       color: Colors.transparent,
@@ -617,7 +630,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               icon: Icons.navigate_before_rounded,
               onTap: isRTL
                   ? (!atLast
-                        ? () => _controller.handleJumpToPage(currentPage + 1)
+                        ? () => _controller.handleJumpToPage(nextPage)
                         : null)
                   : (!atFirst
                         ? () => _controller.handleJumpToPage(currentPage - 1)
@@ -657,7 +670,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                         ? () => _controller.handleJumpToPage(currentPage - 1)
                         : null)
                   : (!atLast
-                        ? () => _controller.handleJumpToPage(currentPage + 1)
+                        ? () => _controller.handleJumpToPage(nextPage)
                         : null),
             ),
             const SizedBox(width: 4),

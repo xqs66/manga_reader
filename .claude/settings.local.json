@@ -39,7 +39,18 @@
       "Bash(git branch *)",
       "Bash(flutter test *)",
       "WebFetch(domain:github.com)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git -C /d/Projects/manga_reader status --short)",
+      "Bash(git -C /d/Projects/manga_reader diff --stat)",
+      "Bash(git -C /d/Projects/manga_reader diff .claude/settings.local.json)",
+      "Bash(git -C /d/Projects/manga_reader add lib/database/dao/manga_dao.dart lib/service/lan_server_service.dart lib/service/local_manga_service.dart lib/ui/pages/home/home_page.dart lib/ui/pages/lan/lan_server/lan_server_page_controller.dart lib/ui/pages/mangas/mangas_page_controller.dart lib/ui/pages/more/cache/cache_manage_page_controller.dart lib/ui/pages/more/history/reading_history_page_controller.dart lib/ui/pages/more/more_page.dart lib/ui/pages/reader/reader_page.dart lib/ui/pages/reader/reader_page_controller.dart)",
+      "Bash(git -C /d/Projects/manga_reader commit -m \"fix: 修复远程进度同步、ZIP删图、局域网认证等若干问题\")",
+      "Bash(git -C /d/Projects/manga_reader log --oneline -1)",
+      "Bash(git -C /d/Projects/manga_reader add lib/service/local_manga_service.dart lib/ui/pages/edit/merge_mangas/merge_mangas_page_controller.dart lib/ui/pages/mangas/mangas_page_controller.dart lib/ui/pages/more/history/reading_history_page.dart lib/ui/widgets/dialogs/loading_dialog.dart)",
+      "Bash(git -C /d/Projects/manga_reader commit -m \"fix: 搜索模式删除刷新、ZIP漫画删除、删除操作加loading态、历史封面解码优化\")",
+      "Bash(tee /tmp/cn_files.txt)",
+      "Bash(cat /tmp/cn_files.txt && echo \"=== sample strings ===\" && grep -rhoE \"'[^']*[一-龥][^']*'\" lib --include='*.dart' | sort -u | head -50)",
+      "Read(//tmp/**)"
     ],
     "additionalDirectories": [
       "D:\\Projects\\manga_reader\\lib\\ui\\pages_tmp"

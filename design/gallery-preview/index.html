@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>漫画阅读器 · 蓝白科技风预览</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --stage: #0f1419;
+      --stage-text: #e7e9ea;
+      --stage-mute: #71767b;
+      --phone-w: 390px;
+      --phone-h: 844px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "DM Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(1200px 700px at 18% 0%, #1d3a52 0%, transparent 55%),
+        var(--stage);
+      color: var(--stage-text);
+    }
+
+    .review {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 32px;
+      padding: 28px 36px;
+    }
+
+    .rail h1 {
+      font-family: "DM Sans", "Noto Sans SC", sans-serif;
+      font-weight: 700;
+      font-size: 28px;
+      letter-spacing: -0.03em;
+      color: #fff;
+      line-height: 1.15;
+    }
+    .rail .kicker {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--stage-mute);
+      margin-bottom: 10px;
+    }
+    .rail p {
+      margin-top: 14px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #8b98a5;
+    }
+    .nav-list { margin-top: 28px; display: flex; flex-direction: column; gap: 4px; }
+    .nav-list button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #c5d0d8;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .nav-list button:hover { background: rgba(255,255,255,0.05); }
+    .nav-list button.active { background: rgba(255,255,255,0.1); color: #fff; }
+    .tokens {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: grid;
+      gap: 8px;
+    }
+    .token { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #8b98a5; }
+    .swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); }
+
+    .stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 56px);
+    }
+
+    .phone {
+      width: var(--phone-w);
+      height: var(--phone-h);
+      border-radius: 36px;
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        0 0 0 10px #0b0f13,
+        0 0 0 12px #243140,
+        0 30px 80px rgba(0,0,0,0.45);
+      background: var(--bg);
+    }
+
+    .app {
+      --bg: #ffffff;
+      --bg-elev: #f7f9f9;
+      --ink: #0f1419;
+      --ink-soft: #536471;
+      --mute: #536471;
+      --line: #eff3f4;
+      --olive: #1d9bf0;
+      --olive-soft: #e8f5fd;
+      --chip: #eff3f4;
+      --danger: #f4212e;
+      --serif: "DM Sans", "Noto Sans SC", sans-serif;
+      --sans: "DM Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      position: relative;
+      overflow: hidden;
+    }
+    .app.dark {
+      --bg: #15202b;
+      --bg-elev: #1e2732;
+      --ink: #e7e9ea;
+      --ink-soft: #8b98a5;
+      --mute: #8b98a5;
+      --line: #38444d;
+      --olive: #1d9bf0;
+      --olive-soft: #1c3548;
+      --chip: #22303c;
+    }
+
+    .status {
+      height: 48px;
+      padding: 14px 22px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      position: relative;
+      z-index: 6;
+    }
+    .app.reader-open .status { color: #e7e9ea; }
+    .status .icons { display: flex; gap: 6px; opacity: 0.8; font-size: 11px; }
+
+    .screen { display: none; height: calc(100% - 48px); flex-direction: column; }
+    .screen.active { display: flex; }
+
+    .topbar {
+      height: 56px;
+      padding: 0 4px 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .topbar:has(> .icon-btn:first-child) { padding-left: 4px; }
+    .eyebrow { display: none; }
+    .title,
+    .title.sm {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--sans);
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0;
+      line-height: 1.2;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar.home {
+      height: auto;
+      padding: 6px 20px 12px;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar.home .eyebrow {
+      display: block;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--olive);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .topbar.home .title {
+      flex: none;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .topbar.home .title.sm {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .topbar.home.compact { align-items: center; padding-top: 2px; }
+    .icon-row { display: flex; gap: 4px; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      border-radius: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .icon-btn:hover { background: var(--chip); }
+    .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+
+    .body { flex: 1; overflow: auto; padding: 0 20px 18px; }
+    .body::-webkit-scrollbar { width: 0; }
+
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--mute);
+      margin: 18px 0 10px;
+    }
+
+    .source {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .source:last-of-type { border-bottom: 0; }
+    .source-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--olive-soft);
+      color: var(--olive);
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .source-mark svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .source h3 { font-size: 15px; font-weight: 700; }
+    .source p { margin-top: 3px; font-size: 12px; color: var(--mute); }
+    .chev { margin-left: auto; color: var(--mute); font-size: 18px; }
+
+    .ghost-btn {
+      margin-top: 18px;
+      width: 100%;
+      border: 1px solid var(--olive);
+      background: transparent;
+      color: var(--olive);
+      padding: 12px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .continue {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 14px;
+      padding: 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .continue .meta { display: flex; flex-direction: column; justify-content: center; }
+    .continue .meta small { color: var(--olive); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+    .continue .meta strong {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 17px;
+      margin: 4px 0 8px;
+    }
+    .progress {
+      height: 4px;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress > i { display: block; height: 100%; width: 38%; background: var(--olive); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px 12px;
+    }
+    .work { cursor: pointer; }
+    .cover {
+      aspect-ratio: 2 / 2.85;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 1px 2px rgba(15, 20, 25, 0.08);
+      background: #e8f0f6;
+      border: 1px solid var(--line);
+    }
+    .app.dark .cover { box-shadow: none; }
+    .cover .pages {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: rgba(255,255,255,0.86);
+    }
+    .work h4 {
+      margin-top: 8px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: calc(1.35em * 2);
+    }
+
+    .group-cover {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 2px;
+      background: var(--line);
+    }
+    .group-cover div { background: #d6e4ee; }
+
+    .list { display: flex; flex-direction: column; }
+    .row-item {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      align-items: center;
+    }
+    .row-item .thumb {
+      width: 54px;
+      height: 76px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .row-item h4 { font-family: var(--sans); font-size: 15px; font-weight: 700; }
+    .row-item p { margin-top: 6px; font-size: 12px; color: var(--mute); }
+    .row-item .side { font-size: 11px; color: var(--mute); text-align: right; grid-column: 2; }
+    .row-item[data-mode="history"] { grid-template-columns: 54px 1fr auto; }
+
+    .tabbar {
+      height: 78px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px 8px 16px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--mute);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .tab svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .tab.active { color: var(--olive); }
+    .tab.active::after {
+      content: "";
+      width: 16px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--olive);
+      margin-top: 1px;
+    }
+
+    .plain-list { padding-top: 4px; }
+    .plain-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 0;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .plain-row .glyph {
+      width: 28px;
+      color: var(--olive);
+      display: grid;
+      place-items: center;
+    }
+    .plain-row .glyph svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .plain-row h3 { font-size: 15px; font-weight: 700; }
+    .plain-row p { margin-top: 3px; font-size: 12px; color: var(--mute); }
+
+    .settings-value { margin-left: auto; font-size: 13px; color: var(--mute); }
+
+    .reader {
+      position: absolute;
+      inset: 0;
+      background: #0f1419;
+      color: #e7e9ea;
+      display: none;
+      flex-direction: column;
+      z-index: 4;
+    }
+    .reader.active { display: flex; }
+    .reader-page {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    .reader-art { position: absolute; inset: 0; }
+    .reader-chrome {
+      position: absolute;
+      left: 0; right: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+    .reader.show-chrome .reader-chrome { opacity: 1; pointer-events: auto; }
+    .reader-top {
+      top: 0;
+      padding: 48px 12px 18px;
+      background: linear-gradient(to bottom, rgba(8,8,7,0.78), transparent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .reader-top h2 {
+      flex: 1;
+      font-family: var(--sans);
+      font-size: 16px;
+      font-weight: 500;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reader-bottom {
+      bottom: 0;
+      padding: 18px 14px 22px;
+      background: linear-gradient(to top, rgba(8,8,7,0.88), transparent);
+    }
+    .thumbs {
+      display: flex;
+      gap: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .thumb-mini {
+      width: 48px;
+      height: 68px;
+      border-radius: 2px;
+      border: 1px solid rgba(255,255,255,0.18);
+      flex: none;
+      opacity: 0.7;
+    }
+    .thumb-mini.current { border-color: #1d9bf0; opacity: 1; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #e7e9ea;
+    }
+    .slider {
+      flex: 1;
+      height: 2px;
+      background: rgba(255,255,255,0.2);
+      position: relative;
+    }
+    .slider i {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 38%;
+      background: #1d9bf0;
+    }
+    .page-float {
+      position: absolute;
+      right: 16px;
+      bottom: 18px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.7);
+    }
+    .reader.show-chrome .page-float { display: none; }
+
+    .art-fill { width: 100%; height: 100%; display: block; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow: auto;
+      padding: 2px 0 14px;
+    }
+    .chips::-webkit-scrollbar { height: 0; }
+    .chip {
+      flex: none;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--olive);
+      border-color: var(--olive);
+      color: #fff;
+    }
+
+    .work.selected .cover,
+    .row-item.selected {
+      outline: 2px solid var(--olive);
+      outline-offset: 2px;
+    }
+    .check {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--olive);
+      color: #fff;
+      display: none;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .work.selected .check,
+    .row-item.selected .check { display: grid; }
+    .row-item { position: relative; }
+    .row-item .check { top: 50%; right: 0; transform: translateY(-50%); }
+
+    .select-bar, .action-bar {
+      display: none;
+      height: 78px;
+      border-top: 1px solid var(--line);
+      padding: 8px 12px 16px;
+      align-items: center;
+      justify-content: space-around;
+      background: var(--bg);
+    }
+    .app.selecting .tabbar { display: none; }
+    .app.selecting .select-bar { display: flex; }
+    .select-bar button, .action-bar button {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .select-bar .danger { color: #f4212e; }
+    .action-bar { display: flex; justify-content: space-between; }
+    .primary-btn {
+      border: 0;
+      background: var(--olive);
+      color: #fff;
+      border-radius: 999px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .path-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg-elev);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .path-tile.ready { border-color: #b9ddf7; background: #f3faff; }
+    .app.dark .path-tile.ready { background: #1c3548; border-color: #2b5270; }
+    .path-tile small { display: block; color: var(--mute); font-size: 11px; font-weight: 700; }
+    .path-tile strong { display: block; margin-top: 3px; font-size: 13px; }
+
+    .dialog-mask {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 9;
+      background: rgba(15, 20, 25, 0.36);
+      place-items: center;
+      padding: 24px;
+    }
+    .dialog-mask.open { display: grid; }
+    .dialog {
+      width: 100%;
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid var(--line);
+    }
+    .dialog h3 { font-size: 17px; margin-bottom: 12px; }
+    .dialog input[type="text"],
+    .dialog input:not([type]) {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font: inherit;
+      background: var(--bg-elev);
+      color: var(--ink);
+    }
+    .dialog label {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .dialog label input {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      flex: none;
+    }
+    .dialog .row-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .text-btn {
+      border: 0;
+      background: transparent;
+      color: var(--olive);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 10px;
+    }
+
+    .searchbar {
+      flex: 1;
+      height: 36px;
+      border: 0;
+      background: var(--bg-elev);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .searchbar::placeholder { color: var(--mute); }
+
+    .menu, .sheet-mask {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 8;
+    }
+    .menu.open, .sheet-mask.open { display: block; }
+    .menu-panel {
+      position: absolute;
+      top: 86px;
+      right: 12px;
+      width: 196px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(15, 20, 25, 0.16);
+      overflow: hidden;
+      padding: 6px 0;
+    }
+    .menu-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      text-align: left;
+      padding: 11px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .menu-item:hover { background: var(--bg-elev); }
+    .menu-item svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+
+    .sheet-mask { background: rgba(15, 20, 25, 0.32); }
+    .sheet {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      background: var(--bg);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .sheet h3 {
+      text-align: center;
+      font-size: 13px;
+      color: var(--mute);
+      padding: 16px 0 10px;
+      font-weight: 700;
+    }
+    .sheet button {
+      width: 100%;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      padding: 14px;
+      cursor: pointer;
+    }
+    .sheet button.active { color: var(--olive); font-weight: 700; }
+
+    .logo-board {
+      display: none;
+      width: min(860px, calc(100vw - 360px));
+      gap: 16px;
+    }
+    .stage.logo-mode {
+      align-items: flex-start;
+      padding-top: 12px;
+    }
+    .stage.logo-mode .phone { display: none; }
+    .stage.logo-mode .logo-board { display: grid; }
+    .logo-intro {
+      color: #8b98a5;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .logo-grid {
+      display: grid;
+      gap: 12px;
+    }
+    .logo-card {
+      background: #15202b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 168px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+    .logo-card h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .logo-card p {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #8b98a5;
+      line-height: 1.5;
+    }
+    .logo-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .app-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      background: #1d9bf0;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 24px rgba(29,155,240,0.28);
+    }
+    .app-icon svg { width: 64px; height: 64px; }
+    .size-row { display: flex; align-items: flex-end; gap: 8px; }
+    .mini-icon {
+      background: #1d9bf0;
+      display: grid;
+      place-items: center;
+    }
+    .mini-icon svg { width: 62%; height: 62%; }
+    .mini-32 { width: 32px; height: 32px; border-radius: 8px; }
+    .mini-48 { width: 48px; height: 48px; border-radius: 12px; }
+    .logo-lockups {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #fff;
+      color: #0f1419;
+    }
+    .lockup.dark { background: #0f1419; color: #e7e9ea; }
+    .lockup .mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: #1d9bf0;
+      display: grid;
+      place-items: center;
+    }
+    .lockup .mark svg { width: 18px; height: 18px; }
+    .lockup strong { display: block; font-size: 14px; white-space: nowrap; }
+    .lockup small { color: #536471; font-size: 11px; }
+    .lockup.dark small { color: #8b98a5; }
+  </style>
+</head>
+<body>
+  <div class="review">
+    <aside class="rail">
+      <div class="kicker">UI Direction Preview</div>
+      <h1>蓝白科技</h1>
+      <p>单源直接进入作品网格。分组收成顶部筛选。长按漫画进入多选。点左侧可看合并、归档和多选状态。</p>
+      <div class="nav-list" id="navList"></div>
+      <div class="tokens">
+        <div class="token"><i class="swatch" style="background:#ffffff"></i>白底 #FFFFFF</div>
+        <div class="token"><i class="swatch" style="background:#0f1419"></i>近黑字 #0F1419</div>
+        <div class="token"><i class="swatch" style="background:#1d9bf0"></i>推特蓝 #1D9BF0</div>
+        <div class="token"><i class="swatch" style="background:#15202b"></i>深色底 #15202B</div>
+      </div>
+    </aside>
+    <div class="stage">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="logo-mark" viewBox="0 0 64 64">
+          <rect x="16" y="5.5" width="45" height="47.5" rx="5" fill="#fff" opacity=".36"/>
+          <g transform="translate(-2 3)">
+            <rect x="10" y="10" width="26" height="44" rx="3.5" fill="#fff"/>
+            <rect x="40" y="10" width="14" height="20" rx="3" fill="#fff"/>
+            <rect x="40" y="34" width="14" height="20" rx="3" fill="#fff"/>
+          </g>
+        </symbol>
+      </svg>
+      <div class="logo-board" id="logoBoard">
+        <p class="logo-intro">初版 B · 分镜格，后面叠一块错开的白色矩形。</p>
+        <div class="logo-grid">
+          <article class="logo-card">
+            <div>
+              <h2>分镜格 · 叠层</h2>
+              <p>蓝底白块分镜，后面叠一块矩形。</p>
+              <div class="logo-hero">
+                <div class="app-icon"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-mark"/></svg></div>
+                <div class="size-row">
+                  <div class="mini-icon mini-48"><svg viewBox="0 0 64 64"><use href="#logo-mark"/></svg></div>
+                  <div class="mini-icon mini-32"><svg viewBox="0 0 64 64"><use href="#logo-mark"/></svg></div>
+                </div>
+              </div>
+            </div>
+            <div class="logo-lockups">
+              <div class="lockup">
+                <div class="mark"><svg viewBox="0 0 64 64"><use href="#logo-mark"/></svg></div>
+                <div><strong>Manga Reader</strong><small>漫画阅读器</small></div>
+              </div>
+              <div class="lockup dark">
+                <div class="mark"><svg viewBox="0 0 64 64"><use href="#logo-mark"/></svg></div>
+                <div><strong>Manga Reader</strong><small>漫画阅读器</small></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="app" id="app">
+          <div class="status"><span>9:41</span><span class="icons">●●●　WiFi　100%</span></div>
+
+          <section class="screen" id="screen-root" data-tab="shelf">
+            <div class="topbar home">
+              <div>
+                <div class="eyebrow">LIBRARY</div>
+                <div class="title">书架</div>
+              </div>
+              <div class="icon-row">
+                <button class="icon-btn" data-menu="root" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+            <div class="body">
+              <div class="section-label">本机</div>
+              <div class="source" data-go="grid">
+                <div class="source-mark"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/></svg></div>
+                <div><h3>Comics</h3><p>D:\Comics · 24 部</p></div>
+                <div class="chev">›</div>
+              </div>
+              <div class="source" data-go="grid">
+                <div class="source-mark"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/></svg></div>
+                <div><h3>下载</h3><p>D:\Downloads\manga · 8 部</p></div>
+                <div class="chev">›</div>
+              </div>
+              <div class="section-label">局域网</div>
+              <div class="source" data-go="grid">
+                <div class="source-mark"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M8 19h8M12 16v3"/></svg></div>
+                <div><h3>书房电脑</h3><p>192.168.1.8:8080 · 已连接</p></div>
+                <div class="chev">›</div>
+              </div>
+              <button class="ghost-btn">添加服务器</button>
+            </div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-grid" data-tab="shelf">
+            <div class="topbar home compact" id="gridNormalBar">
+              <div class="title sm">书架</div>
+              <div class="icon-row">
+                <button class="icon-btn" data-go="search" title="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
+                <button class="icon-btn" data-sheet="sort" title="排序"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h8M8 18h4M4 6v12"/></svg></button>
+                <button class="icon-btn" data-menu="dir" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+            <div class="topbar home compact" id="gridSelectBar" style="display:none">
+              <button class="icon-btn" data-select="exit"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+              <div class="title sm" id="selectCount">已选 0 部</div>
+              <button class="icon-btn" data-select="all" title="全选"><svg viewBox="0 0 24 24"><path d="M5 12.5 9 16.5 19 6.5"/></svg></button>
+            </div>
+            <div class="body">
+              <div class="chips" id="groupChips"></div>
+              <div class="grid" id="mangaGrid"></div>
+            </div>
+            <nav class="tabbar"></nav>
+            <div class="select-bar">
+              <button data-select="move">移动</button>
+              <button data-select="merge">合并</button>
+              <button class="danger" data-select="delete">删除</button>
+            </div>
+          </section>
+
+          <section class="screen" id="screen-list" data-tab="shelf">
+            <div class="topbar home compact">
+              <div class="title sm">书架</div>
+              <div class="icon-row">
+                <button class="icon-btn" data-go="search" title="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
+                <button class="icon-btn" data-sheet="sort" title="排序"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h8M8 18h4M4 6v12"/></svg></button>
+                <button class="icon-btn" data-menu="dir" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+            <div class="body">
+              <div class="chips" id="groupChipsList"></div>
+              <div class="list" id="mangaList"></div>
+            </div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-search" data-tab="shelf">
+            <div class="topbar compact">
+              <button class="icon-btn" data-go="grid"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+              <input class="searchbar" id="searchInput" placeholder="搜索漫画..." />
+            </div>
+            <div class="body"><div class="grid" id="searchGrid"></div></div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-edit" data-tab="edit">
+            <div class="topbar home compact">
+              <div class="title sm">编辑</div>
+            </div>
+            <div class="body">
+              <div class="section-label">漫画操作</div>
+              <div class="plain-list">
+                <div class="plain-row" data-go="merge">
+                  <div class="glyph"><svg viewBox="0 0 24 24"><path d="M8 7h11v11H8z"/><path d="M5 4h11v11"/></svg></div>
+                  <div><h3>合并漫画为合集</h3><p>将多部漫画按顺序合并为一个合集</p></div>
+                  <div class="chev">›</div>
+                </div>
+                <div class="plain-row" data-go="archive">
+                  <div class="glyph"><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M8 8V6h8v2"/></svg></div>
+                  <div><h3>归档漫画</h3><p>将漫画打包为 ZIP 压缩包</p></div>
+                  <div class="chev">›</div>
+                </div>
+              </div>
+            </div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-more" data-tab="more">
+            <div class="topbar home compact">
+              <div class="title sm">更多</div>
+            </div>
+            <div class="body">
+              <div class="section-label">管理</div>
+              <div class="plain-list">
+                <div class="plain-row"><div class="glyph"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/></svg></div><div><h3>路径管理</h3><p>管理本机漫画源路径</p></div><div class="chev">›</div></div>
+                <div class="plain-row"><div class="glyph"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></div><div><h3>分组管理</h3><p>管理书架分组</p></div><div class="chev">›</div></div>
+                <div class="plain-row"><div class="glyph"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12"/></svg></div><div><h3>缓存管理</h3><p>管理应用缓存文件</p></div><div class="chev">›</div></div>
+              </div>
+              <div class="section-label">数据</div>
+              <div class="plain-list">
+                <div class="plain-row" data-go="history"><div class="glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg></div><div><h3>阅读历史</h3><p>查看最近阅读的漫画</p></div><div class="chev">›</div></div>
+                <div class="plain-row"><div class="glyph"><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></div><div><h3>阅读统计</h3><p>查看阅读数据统计</p></div><div class="chev">›</div></div>
+              </div>
+              <div class="section-label">设置</div>
+              <div class="plain-list">
+                <div class="plain-row" data-go="settings"><div class="glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"/></svg></div><div><h3>设置</h3><p>应用设置</p></div><div class="chev">›</div></div>
+              </div>
+            </div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-settings" data-tab="more">
+            <div class="topbar compact">
+              <button class="icon-btn" data-go="more"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+              <div class="title sm">设置</div>
+            </div>
+            <div class="body">
+              <div class="section-label">显示</div>
+              <div class="plain-list">
+                <div class="plain-row" id="themeToggle"><div class="glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4 12h2M18 12h2"/></svg></div><div><h3>主题</h3><p>切换应用配色方案</p></div><div class="settings-value" id="themeLabel">浅色模式</div></div>
+                <div class="plain-row" data-go="list"><div class="glyph"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></div><div><h3>书架布局</h3><p>切换漫画列表和网格展示</p></div><div class="settings-value">网格</div></div>
+              </div>
+              <div class="section-label">阅读</div>
+              <div class="plain-list">
+                <div class="plain-row"><div class="glyph"><svg viewBox="0 0 24 24"><path d="M5 5h9a3 3 0 0 1 3 3v11H8a3 3 0 0 0-3 3V5Z"/><path d="M8 19h11"/></svg></div><div><h3>阅读设置</h3><p>阅读器相关设置</p></div><div class="chev">›</div></div>
+              </div>
+            </div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-history" data-tab="more">
+            <div class="topbar compact">
+              <button class="icon-btn" data-go="more"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+              <div class="title sm">阅读历史</div>
+            </div>
+            <div class="body"><div class="list" id="historyList"></div></div>
+            <nav class="tabbar"></nav>
+          </section>
+
+          <section class="screen" id="screen-merge" data-tab="edit">
+            <div class="topbar compact">
+              <button class="icon-btn" data-go="edit"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+              <div class="title sm" id="mergeTitle">合并漫画为合集</div>
+              <div class="icon-row">
+                <button class="icon-btn" data-go="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
+              </div>
+            </div>
+            <div class="body">
+              <div class="path-tile ready"><div><small>源目录</small><strong>D:\Comics</strong></div></div>
+              <div class="path-tile ready"><div><small>输出目录</small><strong>D:\Comics\合集</strong></div></div>
+              <div class="grid" id="mergeGrid"></div>
+            </div>
+            <div class="action-bar" id="mergeBar">
+              <span id="mergeCount">已选 0 部漫画</span>
+              <button class="primary-btn" data-dialog="merge">开始合并</button>
+            </div>
+          </section>
+
+          <section class="screen" id="screen-archive" data-tab="edit">
+            <div class="topbar compact">
+              <button class="icon-btn" data-go="edit"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+              <div class="title sm" id="archiveTitle">归档漫画</div>
+            </div>
+            <div class="body">
+              <div class="path-tile ready"><div><small>源目录</small><strong>D:\Comics</strong></div></div>
+              <div class="list" id="archiveList"></div>
+            </div>
+            <div class="action-bar" id="archiveBar">
+              <span id="archiveCount">已选 0 部</span>
+              <button class="primary-btn" data-dialog="archive">开始归档</button>
+            </div>
+          </section>
+
+          <div class="dialog-mask" id="mergeDialog">
+            <div class="dialog">
+              <h3>新建合集</h3>
+              <input placeholder="请输入合集名称" value="夜行合集" />
+              <label><input type="checkbox" /> 输出为 ZIP 压缩包</label>
+              <label><input type="checkbox" /> 合并后删除原漫画</label>
+              <div class="row-actions">
+                <button class="text-btn" data-dialog-close>取消</button>
+                <button class="text-btn" data-dialog-close>确定</button>
+              </div>
+            </div>
+          </div>
+          <div class="dialog-mask" id="archiveDialog">
+            <div class="dialog">
+              <h3>确认归档</h3>
+              <p style="font-size:14px;line-height:1.6;color:var(--ink-soft)">将已选漫画打包为 ZIP，源文件将自动删除。</p>
+              <div class="row-actions">
+                <button class="text-btn" data-dialog-close>取消</button>
+                <button class="text-btn" data-dialog-close>确定</button>
+              </div>
+            </div>
+          </div>
+          <div class="dialog-mask" id="groupDialog">
+            <div class="dialog">
+              <h3>删除分组</h3>
+              <p style="font-size:14px;line-height:1.6;color:var(--ink-soft)">长按分组可管理该分组。</p>
+              <label><input type="checkbox" checked /> 移动至默认分组</label>
+              <label><input type="checkbox" /> 同时删除分组内漫画</label>
+              <div class="row-actions">
+                <button class="text-btn" data-dialog-close>取消</button>
+                <button class="text-btn" data-dialog-close>确定</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu" id="overflowMenu">
+            <div class="menu-panel" id="menuPanel"></div>
+          </div>
+          <div class="sheet-mask" id="sortSheet">
+            <div class="sheet">
+              <h3>排序</h3>
+              <button class="active" data-sort="title">标题</button>
+              <button data-sort="lastRead">上次阅读时间</button>
+              <button data-sort="modified">修改时间</button>
+              <button data-sort="pages">页数</button>
+              <button data-sort="random">随机</button>
+            </div>
+          </div>
+
+          <div class="reader" id="reader">
+            <div class="reader-page" id="readerPage">
+              <div class="reader-art" id="readerArt"></div>
+              <div class="page-float">12 / 186</div>
+              <div class="reader-chrome reader-top">
+                <button class="icon-btn" data-go="grid" style="color:#e7e9ea"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+                <h2>夜行列车</h2>
+                <button class="icon-btn" style="color:#e7e9ea"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor" stroke="none"/></svg></button>
+                <button class="icon-btn" style="color:#e7e9ea"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/><circle cx="9" cy="8" r="1.4" fill="#0f1419"/><circle cx="15" cy="12" r="1.4" fill="#0f1419"/><circle cx="11" cy="16" r="1.4" fill="#0f1419"/></svg></button>
+              </div>
+              <div class="reader-chrome reader-bottom">
+                <div class="thumbs" id="thumbs"></div>
+                <div class="slider-row"><span>12</span><div class="slider"><i></i></div><span>186</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const works = [
+      { title: "夜行列车", pages: 186, size: "142 MB", progress: "42 / 186", group: "连载", palette: ["#0f2740", "#1d9bf0", "#d6ecfb"] },
+      { title: "青石巷", pages: 94, size: "68 MB", progress: "未读", group: "连载", palette: ["#16324a", "#4c8fb8", "#d5e6f0"] },
+      { title: "未完成的地图与北方航线手记以及被遗忘的港口编年史", pages: 212, size: "188 MB", progress: "12 / 212", group: "连载", palette: ["#1a2744", "#5b7cba", "#d9e2f4"] },
+      { title: "冬日来信：写给旧城的第七封长信", pages: 61, size: "44 MB", progress: "读完", group: "完结", palette: ["#1c3144", "#6aa0c4", "#dceaf3"] },
+      { title: "玻璃温室", pages: 128, size: "97 MB", progress: "未读", group: "完结", palette: ["#12343c", "#3aa0b0", "#d4eef1"] },
+      { title: "南风过境", pages: 173, size: "121 MB", progress: "88 / 173", group: "完结", palette: ["#1b2d4a", "#3d7ec9", "#d5e4f6"] },
+      { title: "纸上灯", pages: 47, size: "31 MB", progress: "未读", group: "默认", palette: ["#1a2433", "#6d87a8", "#dce4ee"] },
+      { title: "旧城观察", pages: 155, size: "110 MB", progress: "3 / 155", group: "默认", palette: ["#14283a", "#2f88b8", "#d3e8f3"] },
+    ];
+
+    function coverSVG(work, variant = 0) {
+      const [a, b, c] = work.palette;
+      const id = work.title + variant;
+      return `
+        <svg class="art-fill" viewBox="0 0 200 285" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="${a}"/>
+              <stop offset="1" stop-color="${b}"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="285" fill="url(#g${id})"/>
+          <rect x="18" y="22" width="78" height="118" fill="${c}" opacity="0.28"/>
+          <circle cx="142" cy="78" r="36" fill="${c}" opacity="0.22"/>
+          <rect x="112" y="168" width="70" height="92" fill="${c}" opacity="0.18"/>
+        </svg>`;
+    }
+
+    function pageSVG() {
+      return `
+        <svg class="art-fill" viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice">
+          <rect width="390" height="780" fill="#e8eef3"/>
+          <rect x="18" y="18" width="170" height="230" fill="#0f2740"/>
+          <rect x="202" y="18" width="170" height="110" fill="#1d9bf0"/>
+          <rect x="202" y="140" width="170" height="108" fill="#c5dff0"/>
+          <rect x="18" y="262" width="354" height="150" fill="#15202b"/>
+          <rect x="18" y="426" width="230" height="220" fill="#8fb4cc"/>
+          <rect x="260" y="426" width="112" height="104" fill="#f7f9f9"/>
+          <rect x="260" y="542" width="112" height="104" fill="#536471"/>
+          <rect x="18" y="660" width="354" height="102" fill="#0f1419"/>
+          <text x="36" y="150" fill="#e7e9ea" font-size="28" font-family="Noto Sans SC, sans-serif" font-weight="700">夜行列车</text>
+          <text x="36" y="330" fill="#e7e9ea" font-size="16" font-family="Noto Sans SC, sans-serif">末班车把整座城折进雨里。</text>
+        </svg>`;
+    }
+
+    const tabHTML = `
+      <button class="tab" data-tabgo="edit"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13 7 4 4"/></svg>编辑</button>
+      <button class="tab" data-tabgo="shelf"><svg viewBox="0 0 24 24"><path d="M5 5h6v14H5zM13 5h6v14h-6z"/></svg>书架</button>
+      <button class="tab" data-tabgo="more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>更多</button>
+    `;
+    document.querySelectorAll(".tabbar").forEach((el) => { el.innerHTML = tabHTML; });
+
+    const mangaGrid = document.getElementById("mangaGrid");
+    const mangaList = document.getElementById("mangaList");
+    const historyList = document.getElementById("historyList");
+    const mergeGrid = document.getElementById("mergeGrid");
+    const archiveList = document.getElementById("archiveList");
+    const groups = ["全部", "连载", "完结", "默认"];
+    let activeGroup = "全部";
+    let selecting = false;
+    let selected = new Set();
+    let mergeSelected = [];
+    let archiveSelected = new Set();
+
+    function visibleWorks() {
+      return works.filter((w) => activeGroup === "全部" || w.group === activeGroup);
+    }
+
+    function workCard(work, i, mode) {
+      const order = mode === "merge" ? mergeSelected.indexOf(work.title) + 1 : 0;
+      const isOn = mode === "shelf" ? selected.has(work.title) : order > 0;
+      return `
+        <article class="work ${isOn ? "selected" : ""}" data-title="${work.title}" data-mode="${mode}">
+          <div class="cover">${coverSVG(work, i)}<div class="pages">${work.pages}P</div><div class="check">${mode === "merge" && order ? order : "✓"}</div></div>
+          <h4>${work.title}</h4>
+        </article>`;
+    }
+
+    function workRow(work, i, mode) {
+      const isOn = mode === "archive" ? archiveSelected.has(work.title) : selected.has(work.title);
+      return `
+        <article class="row-item ${isOn ? "selected" : ""}" data-title="${work.title}" data-mode="${mode}">
+          <div class="thumb">${coverSVG(work, i + 20)}</div>
+          <div><h4>${work.title}</h4><p>${work.pages} 页 · ${work.size}</p></div>
+          ${mode === "history" ? `<div class="side">${work.progress}</div>` : ""}
+          <div class="check">✓</div>
+        </article>`;
+    }
+
+    function renderChips() {
+      const html = groups.map((name) =>
+        `<button class="chip ${name === activeGroup ? "active" : ""}" data-group="${name}">${name}</button>`
+      ).join("");
+      document.getElementById("groupChips").innerHTML = html;
+      document.getElementById("groupChipsList").innerHTML = html;
+    }
+
+    function renderShelf() {
+      const list = visibleWorks();
+      mangaGrid.innerHTML = list.map((work, i) => workCard(work, i, "shelf")).join("");
+      mangaList.innerHTML = list.map((work, i) => workRow(work, i, "shelf")).join("");
+      renderChips();
+    }
+
+    function renderMerge() {
+      mergeGrid.innerHTML = works.map((work, i) => workCard(work, 30 + i, "merge")).join("");
+      document.getElementById("mergeCount").textContent = `已选 ${mergeSelected.length} 部漫画`;
+      document.getElementById("mergeTitle").textContent = mergeSelected.length ? `已选 ${mergeSelected.length} 部` : "合并漫画为合集";
+    }
+
+    function renderArchive() {
+      archiveList.innerHTML = works.map((work, i) => workRow(work, 50 + i, "archive")).join("");
+      document.getElementById("archiveCount").textContent = `已选 ${archiveSelected.size} 部`;
+      document.getElementById("archiveTitle").textContent = archiveSelected.size ? `已选 ${archiveSelected.size} 部` : "归档漫画";
+    }
+
+    function setSelecting(on) {
+      selecting = on;
+      if (!on) selected.clear();
+      app.classList.toggle("selecting", on);
+      document.getElementById("gridNormalBar").style.display = on ? "none" : "flex";
+      document.getElementById("gridSelectBar").style.display = on ? "flex" : "none";
+      document.getElementById("selectCount").textContent = `已选 ${selected.size} 部`;
+      renderShelf();
+    }
+
+    works.forEach((work, i) => {
+      historyList.insertAdjacentHTML("beforeend", workRow(work, i, "history"));
+    });
+    renderShelf();
+    renderMerge();
+    renderArchive();
+
+    document.getElementById("readerArt").innerHTML = pageSVG();
+    document.getElementById("thumbs").innerHTML = works.concat(works).slice(0, 7).map((w, i) =>
+      `<div class="thumb-mini ${i === 2 ? "current" : ""}">${coverSVG(w, 70 + i)}</div>`
+    ).join("");
+
+    const screens = {
+      root: "书架 · 多源列表",
+      grid: "书架 · 单源网格",
+      list: "书架 · 列表",
+      search: "书架 · 搜索",
+      select: "书架 · 长按多选",
+      edit: "编辑",
+      merge: "合并漫画",
+      archive: "归档漫画",
+      more: "更多",
+      settings: "设置",
+      history: "阅读历史",
+      reader: "阅读器",
+      logo: "Logo",
+    };
+    const navList = document.getElementById("navList");
+    Object.entries(screens).forEach(([id, label]) => {
+      navList.insertAdjacentHTML("beforeend", `<button data-go="${id}">${label}</button>`);
+    });
+
+    const app = document.getElementById("app");
+    const reader = document.getElementById("reader");
+    const overflowMenu = document.getElementById("overflowMenu");
+    const menuPanel = document.getElementById("menuPanel");
+    const sortSheet = document.getElementById("sortSheet");
+    const searchInput = document.getElementById("searchInput");
+    const searchGrid = document.getElementById("searchGrid");
+    let current = "root";
+    let dark = false;
+    let layout = "grid";
+
+    const menuSets = {
+      root: [
+        ["toggle_layout", "切换为列表"],
+        ["refresh", "刷新"],
+      ],
+      dir: [
+        ["new_group", "新建分组"],
+        ["toggle_layout", "切换为列表"],
+        ["continue_last", "继续上次阅读"],
+        ["random", "打开随机一本"],
+        ["refresh", "刷新"],
+      ],
+    };
+
+    function closeOverlays() {
+      overflowMenu.classList.remove("open");
+      sortSheet.classList.remove("open");
+    }
+
+    function renderMenu(kind) {
+      const items = menuSets[kind].map(([value, label]) => {
+        if (value === "toggle_layout") {
+          label = current === "list" ? "切换为网格" : "切换为列表";
+        }
+        return `<button class="menu-item" data-menu-action="${value}">${label}</button>`;
+      });
+      menuPanel.innerHTML = items.join("");
+    }
+
+    function renderSearch(query = "") {
+      const q = query.trim();
+      const matched = works.filter((w) => !q || w.title.includes(q));
+      searchGrid.innerHTML = matched.map((work, i) => `
+        <article class="work" data-go="reader">
+          <div class="cover">${coverSVG(work, 90 + i)}<div class="pages">${work.pages}P</div></div>
+          <h4>${work.title}</h4>
+        </article>`).join("") || `<div class="section-label">无搜索结果</div>`;
+    }
+
+    function show(id) {
+      closeOverlays();
+      document.querySelectorAll(".dialog-mask").forEach((el) => el.classList.remove("open"));
+      if (id === "select") {
+        id = "grid";
+        setSelecting(true);
+        selected.add("夜行列车");
+        selected.add("青石巷");
+        document.getElementById("selectCount").textContent = `已选 ${selected.size} 部`;
+        renderShelf();
+      } else if (id !== "grid" && id !== "list") {
+        setSelecting(false);
+      }
+      current = id;
+      const stage = document.querySelector(".stage");
+      stage.classList.toggle("logo-mode", id === "logo");
+      if (id === "logo") {
+        document.querySelectorAll("#navList button").forEach((el) => el.classList.toggle("active", el.dataset.go === "logo"));
+        return;
+      }
+      if (id === "search") renderSearch(searchInput.value);
+      if (id === "merge") renderMerge();
+      if (id === "archive") renderArchive();
+      document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
+      reader.classList.remove("active");
+      app.classList.toggle("reader-open", id === "reader");
+      if (id === "reader") {
+        reader.classList.add("active");
+        reader.classList.add("show-chrome");
+      } else {
+        document.getElementById("screen-" + id).classList.add("active");
+      }
+      const tab = id === "reader" ? "shelf" : (document.getElementById("screen-" + id)?.dataset.tab || "shelf");
+      document.querySelectorAll(".tab").forEach((el) => el.classList.toggle("active", el.dataset.tabgo === tab));
+      document.querySelectorAll("#navList button").forEach((el) => el.classList.toggle("active", el.dataset.go === (selecting && id === "grid" ? "select" : id)));
+    }
+
+    document.body.addEventListener("click", (e) => {
+      if (longPressed) { longPressed = false; return; }
+      const menuBtn = e.target.closest("[data-menu]");
+      if (menuBtn) {
+        renderMenu(menuBtn.dataset.menu);
+        overflowMenu.classList.add("open");
+        return;
+      }
+      const menuAction = e.target.closest("[data-menu-action]");
+      if (menuAction) {
+        const action = menuAction.dataset.menuAction;
+        closeOverlays();
+        if (action === "toggle_layout") {
+          show(current === "list" ? "grid" : "list");
+        } else if (action === "continue_last" || action === "random") {
+          show("reader");
+        }
+        return;
+      }
+      if (e.target.closest("[data-sheet='sort']")) {
+        sortSheet.classList.add("open");
+        return;
+      }
+      const sortBtn = e.target.closest("[data-sort]");
+      if (sortBtn) {
+        sortSheet.querySelectorAll("button").forEach((btn) => btn.classList.toggle("active", btn === sortBtn));
+        closeOverlays();
+        return;
+      }
+      if (e.target === overflowMenu || e.target === sortSheet) {
+        closeOverlays();
+        return;
+      }
+      const chip = e.target.closest("[data-group]");
+      if (chip) {
+        activeGroup = chip.dataset.group;
+        renderShelf();
+        return;
+      }
+      const selectAction = e.target.closest("[data-select]");
+      if (selectAction) {
+        const action = selectAction.dataset.select;
+        if (action === "exit") setSelecting(false);
+        if (action === "all") {
+          visibleWorks().forEach((w) => selected.add(w.title));
+          document.getElementById("selectCount").textContent = `已选 ${selected.size} 部`;
+          renderShelf();
+        }
+        if (action === "merge") show("merge");
+        return;
+      }
+      if (e.target.closest("[data-dialog]")) {
+        const kind = e.target.closest("[data-dialog]").dataset.dialog;
+        document.getElementById(kind + "Dialog").classList.add("open");
+        return;
+      }
+      if (e.target.closest("[data-dialog-close]") || e.target.classList.contains("dialog-mask")) {
+        document.querySelectorAll(".dialog-mask").forEach((el) => el.classList.remove("open"));
+        return;
+      }
+      const item = e.target.closest("[data-title]");
+      if (item) {
+        const title = item.dataset.title;
+        const mode = item.dataset.mode;
+        if (mode === "shelf") {
+          if (selecting) {
+            selected.has(title) ? selected.delete(title) : selected.add(title);
+            document.getElementById("selectCount").textContent = `已选 ${selected.size} 部`;
+            renderShelf();
+          } else {
+            show("reader");
+          }
+          return;
+        }
+        if (mode === "merge") {
+          const idx = mergeSelected.indexOf(title);
+          if (idx >= 0) mergeSelected.splice(idx, 1);
+          else mergeSelected.push(title);
+          renderMerge();
+          return;
+        }
+        if (mode === "archive") {
+          archiveSelected.has(title) ? archiveSelected.delete(title) : archiveSelected.add(title);
+          renderArchive();
+          return;
+        }
+        if (mode === "history") {
+          show("reader");
+          return;
+        }
+      }
+      const go = e.target.closest("[data-go]");
+      if (go) { show(go.dataset.go); return; }
+      const tab = e.target.closest("[data-tabgo]");
+      if (tab) {
+        show(tab.dataset.tabgo === "shelf" ? "grid" : tab.dataset.tabgo);
+        return;
+      }
+      if (e.target.closest("#themeToggle")) {
+        dark = !dark;
+        app.classList.toggle("dark", dark);
+        document.getElementById("themeLabel").textContent = dark ? "深色模式" : "浅色模式";
+        return;
+      }
+      if (e.target.closest("#readerPage") && current === "reader" && !e.target.closest("[data-go]")) {
+        reader.classList.toggle("show-chrome");
+      }
+    });
+
+    let pressTimer = null;
+    let longPressed = false;
+    document.body.addEventListener("pointerdown", (e) => {
+      const item = e.target.closest("[data-mode='shelf']");
+      const chip = e.target.closest("[data-group]");
+      if (!item && !chip) return;
+      longPressed = false;
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        if (chip && chip.dataset.group !== "全部" && chip.dataset.group !== "默认") {
+          document.getElementById("groupDialog").classList.add("open");
+          return;
+        }
+        if (item && !selecting) {
+          setSelecting(true);
+          selected.add(item.dataset.title);
+          document.getElementById("selectCount").textContent = `已选 ${selected.size} 部`;
+          renderShelf();
+        }
+      }, 420);
+    });
+    document.body.addEventListener("pointerup", () => clearTimeout(pressTimer));
+    document.body.addEventListener("pointerleave", () => clearTimeout(pressTimer));
+
+    searchInput.addEventListener("input", () => renderSearch(searchInput.value));
+    renderSearch();
+    show("grid");
+  </script>
+</body>
+</html>

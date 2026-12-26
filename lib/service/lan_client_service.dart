@@ -172,6 +172,9 @@ class LanClientService {
       lastReadTime: json['lastReadTime'] != null
           ? DateTime.tryParse(json['lastReadTime'] as String)
           : null,
+      modifiedTime: json['modifiedTime'] != null
+          ? DateTime.tryParse(json['modifiedTime'] as String)?.toLocal()
+          : null,
       groupName: json['groupName'] as String? ?? AppStrings.defaultGroup,
       cover: LocalImage(
         url: '$baseUrl/api/v1/mangas/$id/cover?width=400',

@@ -11,9 +11,22 @@ class SortSheet extends StatelessWidget {
   static const _options = [
     (SortMode.title, AppStrings.title, Icons.sort_by_alpha_rounded),
     (SortMode.lastRead, AppStrings.lastReadTime, Icons.access_time_rounded),
+    (
+      SortMode.modifiedTime,
+      AppStrings.modifiedTime,
+      Icons.edit_calendar_rounded,
+    ),
     (SortMode.pageCount, AppStrings.pageCount, Icons.filter_list_rounded),
     (SortMode.random, AppStrings.random, Icons.shuffle_rounded),
   ];
+
+  /// Only offer the option when the list actually carries filesystem times —
+  /// an older LAN server may not send the field.
+  List<(SortMode, String, IconData)> get _visibleOptions =>
+      controller.state.mangas.isEmpty ||
+              controller.state.mangas.any((m) => m.modifiedTime != null)
+      ? _options
+      : _options.where((opt) => opt.$1 != SortMode.modifiedTime).toList();
 
   static void show(BuildContext context, MangasPageController controller) {
     showModalBottomSheet(
@@ -48,7 +61,7 @@ class SortSheet extends StatelessWidget {
                     children: [
                       _buildHeader(isDark),
                       const Divider(height: 1),
-                      ..._options.map(
+                      ..._visibleOptions.map(
                         (opt) => _buildOption(context, opt, isDark, setState),
                       ),
                     ],

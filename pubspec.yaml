@@ -32,7 +32,6 @@ dependencies:
   archive: ^4.0.9
   xml: ^6.5.0
   battery_plus: ^6.2.1
-  keframe: ^3.0.0
   shelf: ^1.4.0
   shelf_router: ^1.1.0
   flutter_foreground_task: ^9.2.2

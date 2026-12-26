@@ -83,12 +83,14 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
     List<Manga> mangas,
     Directory output, {
     int imageNameStartFrom = 0,
+    bool outputAsZip = false,
     void Function(int current, int total)? onProgress,
   }) =>
       _guard(() async {
         final result = await _service.mergeMangas(
           mangas, output,
           imageNameStartFrom: imageNameStartFrom,
+          outputAsZip: outputAsZip,
           onProgress: onProgress,
         );
         if (result == null) throw Exception(AppStrings.mergeFailedEmptyOutput);
@@ -100,8 +102,14 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
       _guard(() => _service.deleteManga(manga), AppStrings.deleteMangaFailed);
 
   @override
-  Future<Result<void>> deleteMangas(List<Manga> mangas) =>
-      _guard(() => _service.deleteMangas(mangas), AppStrings.batchDeleteMangaFailed);
+  Future<Result<void>> deleteMangas(
+    List<Manga> mangas, {
+    bool showToast = true,
+  }) =>
+      _guard(
+        () => _service.deleteMangas(mangas, showToast: showToast),
+        AppStrings.batchDeleteMangaFailed,
+      );
 
   @override
   Future<Result<void>> deleteImage(LocalImage image) =>
@@ -151,11 +159,7 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
   @override
   Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) async {
     try {
-      await MangaDao.updateManga(MangaCompanion(
-        id: Value(id.value),
-        lastReadPage: Value(lastReadPage),
-        lastReadTime: Value(DateTime.now()),
-      ));
+      await MangaDao.saveProgress(id.value, lastReadPage, DateTime.now());
     } catch (e) {
       LogUtil.e(AppStrings.saveProgressFailed, error: e);
     }

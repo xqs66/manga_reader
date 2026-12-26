@@ -105,6 +105,6 @@ class ReadingHistoryPage extends StatelessWidget {
     final timeStr = manga.lastReadTime != null
         ? '${manga.lastReadTime!.year}-${manga.lastReadTime!.month.toString().padLeft(2, '0')}-${manga.lastReadTime!.day.toString().padLeft(2, '0')} ${manga.lastReadTime!.hour.toString().padLeft(2, '0')}:${manga.lastReadTime!.minute.toString().padLeft(2, '0')}'
         : '';
-    return AppStrings.historySubtitle(timeStr, manga.lastReadPage, manga.pageCount);
+    return AppStrings.historySubtitle(timeStr, manga.lastReadPage + 1, manga.pageCount);
   }
 }

@@ -16,7 +16,7 @@ class ReaderPageState {
 
   final thumbnailScrollController = ScrollController();
 
-  late final PageController pageController;
+  late PageController pageController;
 
   final List<File> images = [];
 
@@ -33,16 +33,26 @@ class ReaderPageState {
   double? _lastLayoutWidth;
 
   ReaderPageState() {
-    final lastRead = readInfo.lastReadIndex;
-    if (readSetting.readingMode.value.isDoublePage) {
-      final spread = lastRead == 0 ? 0 : 1 + (lastRead - 1) ~/ 2;
-      pageController = PageController(initialPage: spread);
-      currentIndex = spread == 0 ? 0 : 1 + (spread - 1) * 2;
-    } else {
-      currentIndex = readInfo.lastReadIndex;
-      pageController = PageController(initialPage: readInfo.lastReadIndex);
-    }
+    currentIndex = readInfo.pageCount > 0
+        ? readInfo.lastReadIndex.clamp(0, readInfo.pageCount - 1)
+        : 0;
+    pageController = _createPageController(readSetting.readingMode.value);
     imageContainerSizes = List.generate(readInfo.pageCount, (_) => null);
+  }
+
+  void changeReadingMode(ReadingMode mode) {
+    final previous = pageController;
+    pageController = _createPageController(mode);
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+  }
+
+  PageController _createPageController(ReadingMode mode) {
+    var page = currentIndex;
+    if (mode.isDoublePage && page > 0) {
+      page = 1 + (page - 1) ~/ 2;
+      currentIndex = 1 + (page - 1) * 2;
+    }
+    return PageController(initialPage: page, keepPage: false);
   }
 
   /// Call when layout width changes (e.g. orientation change).

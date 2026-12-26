@@ -36,11 +36,12 @@ abstract class MangaRepository {
     List<Manga> mangas,
     Directory output, {
     int imageNameStartFrom = 0,
+    bool outputAsZip = false,
     void Function(int current, int total)? onProgress,
   });
 
   Future<Result<void>> deleteManga(Manga manga);
-  Future<Result<void>> deleteMangas(List<Manga> mangas);
+  Future<Result<void>> deleteMangas(List<Manga> mangas, {bool showToast = true});
   Future<Result<void>> deleteImage(LocalImage image);
 
   Future<Result<List<GroupInfo>>> fetchGroups(String parentPath);

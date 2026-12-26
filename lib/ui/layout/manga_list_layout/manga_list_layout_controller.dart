@@ -24,20 +24,33 @@ abstract class MangaListLayoutController<S extends MangaListLayoutState>
     update([appBarId, bodyId]);
   }
 
-  void handleSearch(String keyword) {
+  void handleSearch() {
     update([appBarId]);
     _searchDebounceTimer?.cancel();
     _searchDebounceTimer = Timer(const Duration(milliseconds: 300), () {
-      if (keyword.isEmpty) {
-        state.searchedMangas.assignAll(state.mangas);
-      } else {
-        final kw = keyword.toLowerCase();
-        state.searchedMangas.assignAll(
-          state.mangas.where((m) => m.title.toLowerCase().contains(kw)).toList(),
-        );
-      }
+      _applySearchFilter();
       update([bodyId]);
     });
+  }
+
+  /// Re-derives [MangaListLayoutState.searchedMangas] from the current keyword.
+  ///
+  /// Callers that reorder or add/remove [MangaListLayoutState.mangas] while
+  /// search mode is active use this to keep the visible results in sync.
+  void refreshSearchResults() {
+    if (!state.isSearchMode) return;
+    _applySearchFilter();
+  }
+
+  void _applySearchFilter() {
+    final kw = state.searchTextController.text.trim().toLowerCase();
+    if (kw.isEmpty) {
+      state.searchedMangas.assignAll(state.mangas);
+    } else {
+      state.searchedMangas.assignAll(
+        state.mangas.where((m) => m.title.toLowerCase().contains(kw)).toList(),
+      );
+    }
   }
 
   void toggleLayoutMode() {

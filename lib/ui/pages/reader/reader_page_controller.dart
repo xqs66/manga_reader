@@ -33,8 +33,10 @@ class ReaderPageController extends GetxController {
   final String bottomMenuId = 'bottomMenuId';
   final String loadingImagesId = 'loadingImagesId';
 
-  late Worker _immersiveModeListener;
-  late Worker _readingModeListener;
+  Worker? _immersiveModeListener;
+  Worker? _readingModeListener;
+  bool _exiting = false;
+  bool loadFailed = false;
   Timer? _saveTimer;
   Timer? _timeTimer;
   Timer? _pageTurnGuard;
@@ -55,6 +57,7 @@ class ReaderPageController extends GetxController {
   String get batteryLevel => _batteryLevel;
 
   String get pageIndicator {
+    if (state.readInfo.pageCount == 0) return '0/0';
     if (!_isDoublePage) {
       return '${state.currentIndex + 1}/${state.readInfo.pageCount}';
     }
@@ -81,6 +84,7 @@ class ReaderPageController extends GetxController {
   @override
   void onReady() {
     super.onReady();
+    if (_exiting) return;
     LogUtil.i('Reader opened: ${state.readInfo.mangaInfo.title}', tag: 'READER');
 
     applyEnableImmersive();
@@ -97,19 +101,16 @@ class ReaderPageController extends GetxController {
       applyEnableImmersive();
     });
 
-    _readingModeListener = ever(readSetting.readingMode, (_) {
+    _readingModeListener = ever(readSetting.readingMode, (mode) {
+      if (_exiting) return;
+      state.changeReadingMode(mode);
       update([pageId]);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        update([pageListId]);
-      });
     });
 
     state.itemPositionsListener.itemPositions.addListener(_positionListener);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      scrollThumbnailToCurrent();
-      _loadImagesIfNeeded();
-    });
+    scrollThumbnailToCurrent();
+    _loadImagesIfNeeded();
   }
 
   Future<void> _loadImagesIfNeeded() async {
@@ -118,12 +119,23 @@ class ReaderPageController extends GetxController {
       final manga = state.readInfo.mangaInfo;
       final repo = state.readInfo.repo ?? Get.find<MangaRepository>();
       final images = await repo.getMangaImagesAsync(manga);
+      if (_exiting) return;
+      loadFailed = images.isEmpty;
       state.readInfo.images = images;
+      if (images.isNotEmpty && images.length != state.readInfo.pageCount) {
+        state.readInfo.pageCount = images.length;
+        state.readInfo.mangaInfo = manga.copyWith(pageCount: images.length);
+        state.imageContainerSizes.length = images.length;
+        state.currentIndex = state.currentIndex.clamp(0, images.length - 1);
+        state.changeReadingMode(readSetting.readingMode.value);
+        update([pageId]);
+      }
     } catch (e) {
+      if (_exiting) return;
+      loadFailed = true;
       LogUtil.e('Failed to load images for reader', error: e);
-      Fluttertoast.showToast(msg: AppStrings.imageLoadFailedRetry);
     }
-    update([loadingImagesId, imageListId, pageListId]);
+    update([loadingImagesId, imageListId, pageListId, bottomMenuId]);
   }
 
   bool get _isDoublePage => readSetting.readingMode.value.isDoublePage;
@@ -187,6 +199,7 @@ class ReaderPageController extends GetxController {
   }
 
   void _navigateToSpread(int spread) {
+    if (!state.pageController.hasClients) return;
     if (state.isMenuOpen) toggleMenuOpen();
     state.pageController.animateToPage(
       spread,
@@ -268,22 +281,30 @@ class ReaderPageController extends GetxController {
     }
   }
 
-  @override
-  void onClose() {
-    LogUtil.i('Reader closed: ${state.readInfo.mangaInfo.title}', tag: 'READER');
+  // A popped route stays mounted during its exit animation. Restore the bars
+  // and publish the final progress before the bookshelf refreshes.
+  void exitReader() {
+    if (_exiting) return;
+    _exiting = true;
+    _immersiveModeListener?.dispose();
+    _readingModeListener?.dispose();
+    _showSystemBars();
     _saveTimer?.cancel();
     _timeTimer?.cancel();
     _pageTurnGuard?.cancel();
-    _focusNode.dispose();
     state.itemPositionsListener.itemPositions.removeListener(_positionListener);
+    persistToDb();
+  }
+
+  @override
+  void onClose() {
+    exitReader();
+    LogUtil.i('Reader closed: ${state.readInfo.mangaInfo.title}', tag: 'READER');
+    _focusNode.dispose();
     state.thumbnailScrollController.dispose();
     state.pageController.dispose();
     state.photoViewController.dispose();
-    persistToDb();
-    _immersiveModeListener.dispose();
-    _readingModeListener.dispose();
     super.onClose();
-    SystemChrome.setEnabledSystemUIMode(.edgeToEdge);
   }
 
   void _updateCachesSync(int page) {
@@ -306,6 +327,8 @@ class ReaderPageController extends GetxController {
   }
 
   void persistToDb() {
+    _saveTimer?.cancel();
+    if (state.readInfo.images.isEmpty) return;
     _updateCachesSync(state.currentIndex);
     final manga = state.readInfo.mangaInfo;
     // For remote mangas push progress to the server via the active repo;
@@ -322,13 +345,23 @@ class ReaderPageController extends GetxController {
   }
 
   void applyEnableImmersive() {
-    readSetting.enableImmersiveMode.value
-        ? SystemChrome.setEnabledSystemUIMode(.immersiveSticky)
-        : SystemChrome.setEnabledSystemUIMode(.edgeToEdge);
+    if (_exiting) return;
+    if (readSetting.enableImmersiveMode.value) {
+      SystemChrome.setEnabledSystemUIMode(.immersiveSticky);
+    } else {
+      _showSystemBars();
+    }
+  }
+
+  void _showSystemBars() {
+    // On Android edgeToEdge can change only the insets, leaving the
+    // immersive flags set. Send both requests in order on the same channel.
+    SystemChrome.setEnabledSystemUIMode(.manual, overlays: SystemUiOverlay.values);
+    SystemChrome.setEnabledSystemUIMode(.edgeToEdge);
   }
 
   void _positionListener() {
-    if (_isSliderDragging) return;
+    if (_isSliderDragging || readSetting.readingMode.value != ReadingMode.strip) return;
     final index = getCurrentIndex();
 
     if (index == null) return;
@@ -364,13 +397,13 @@ class ReaderPageController extends GetxController {
   }
 
   void handleJumpToPage(int index) {
+    if (_exiting || index < 0 || index >= state.readInfo.pageCount) return;
     if (readSetting.readingMode.value == ReadingMode.strip) {
       handleSlideEnd((index + 1).toDouble());
     } else {
       final target = _isDoublePage ? currentSpreadByPage(index) : index;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        state.pageController.jumpToPage(target);
-      });
+      if (!state.pageController.hasClients) return;
+      state.pageController.jumpToPage(target);
     }
     update([bottomMenuId, bottomRightInfoId]);
   }
@@ -382,6 +415,7 @@ class ReaderPageController extends GetxController {
   }
 
   void handlePageChanged(int spreadIndex) {
+    if (_exiting) return;
     state.currentIndex = _isDoublePage ? leftOfSpread(spreadIndex) : spreadIndex;
     _updateCachesSync(state.currentIndex);
     scrollThumbnailToCurrent();
@@ -390,11 +424,13 @@ class ReaderPageController extends GetxController {
   }
 
   void handleSliderChanged(double value) {
+    _isSliderDragging = true;
     state.currentIndex = value.toInt() - 1;
     update([bottomMenuId]);
   }
 
   void handleSliderChangeEnd(double value) {
+    _isSliderDragging = false;
     handleJumpToPage(value.toInt() - 1);
   }
 
@@ -426,12 +462,14 @@ class ReaderPageController extends GetxController {
     ExtendedImageState state,
     Size displayResionSize,
   ) {
-    if (state.extendedImageInfo == null ||
+    if (_exiting || index >= this.state.imageContainerSizes.length ||
+        state.extendedImageInfo == null ||
         this.state.imageContainerSizes[index] != null) {
       return;
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_exiting || index >= this.state.imageContainerSizes.length) return;
       final fittedSize = applyBoxFit(
         .fitWidth,
         Size(
@@ -448,13 +486,8 @@ class ReaderPageController extends GetxController {
     });
   }
 
-  void handleSlide(double value) {
-    _isSliderDragging = true;
-    state.currentIndex = value.toInt() - 1;
-    update([bottomMenuId]);
-  }
-
   void handleSlideEnd(double value) {
+    if (!state.itemScrollController.isAttached) return;
     final index = value.toInt() - 1;
     state.itemScrollController.jumpTo(index: index);
     state.currentIndex = index;
@@ -510,14 +543,13 @@ class ReaderPageController extends GetxController {
   }
 
   Future<void> deleteImage(int index) async {
+    if (state.readInfo.repo != null || state.readInfo.images.length <= 1) return;
     final image = state.readInfo.images[index];
     final readingManga = state.readInfo.mangaInfo;
     final booksController = Get.find<MangasPageController>();
-    final mangaList = booksController.state.mangas;
-    final indexOfReadingManga = mangaList.indexWhere(
-      (m) => m.id == readingManga.id,
-    );
-    if (indexOfReadingManga == -1) return;
+    final parentPath = Directory(readingManga.path).parent.path;
+    final mangaList = localMangaService.settingPath2Mangas[parentPath];
+    if (mangaList == null) return;
 
     if (localMangaService.isZipFile(readingManga.path)) {
       try {
@@ -526,7 +558,7 @@ class ReaderPageController extends GetxController {
           'manga_reader',
           MangaId.fromPath(readingManga.path).value,
         );
-        final entryName = p.relative(image.path!, from: cacheDir);
+        final entryName = p.split(p.relative(image.path!, from: cacheDir)).join('/');
         await localMangaService.deleteImageFromZip(
           File(readingManga.path),
           entryName,
@@ -543,37 +575,26 @@ class ReaderPageController extends GetxController {
       }
     }
 
-    state.readInfo.images.removeAt(index);
-    state.readInfo.pageCount--;
-    state.imageContainerSizes.removeAt(index);
-
     // Re-scan the manga so cover/pageCount reflect the deletion. For ZIP/CBZ,
     // deleteImageFromZip clears the extracted temp cache, so a fresh scan
     // regenerates a valid cover at the new first-image path.
     final loadResult = await Get.find<MangaRepository>()
         .tryLoadManga(Directory(readingManga.path));
     final afterManga = loadResult.okValue;
-    final updatedManga = afterManga ??
-        readingManga.copyWith(
-          pageCount: state.readInfo.pageCount,
-          size: File(readingManga.path).lengthSync(),
-        );
-    mangaList[indexOfReadingManga] = updatedManga;
+    if (afterManga == null || afterManga.pageCount >= state.readInfo.pageCount) return;
+    final images = await Get.find<MangaRepository>().getMangaImagesAsync(afterManga);
+    if (images.isEmpty) return;
+    final page = state.currentIndex - (index < state.currentIndex ? 1 : 0);
+    state.currentIndex = page.clamp(0, images.length - 1);
+    final updatedManga = afterManga.copyWith(lastReadPage: state.currentIndex, pageCount: images.length);
+    final indexOfReadingManga = mangaList.indexWhere((m) => m.id == readingManga.id);
+    if (indexOfReadingManga != -1) mangaList[indexOfReadingManga] = updatedManga;
     state.readInfo.mangaInfo = updatedManga;
-
-    // For ZIP/CBZ the extracted temp cache was wiped, so the remaining page
-    // images would point to deleted files. Re-extract them from the updated
-    // archive so the reader keeps working instead of showing broken pages.
-    if (localMangaService.isZipFile(updatedManga.path)) {
-      final images = await Get.find<MangaRepository>()
-          .getMangaImagesAsync(updatedManga);
-      state.readInfo.images
-        ..clear()
-        ..addAll(images);
-      state.imageContainerSizes
-        ..clear()
-        ..addAll(List.generate(images.length, (_) => null));
-    }
+    state.readInfo.pageCount = updatedManga.pageCount;
+    state.readInfo.images = images;
+    state.imageContainerSizes
+      ..clear()
+      ..length = images.length;
 
     // Notify by manga id (cards subscribe with 'Manga::<mangaId>') and by bodyId
     // so the grid/list rebuilds with the refreshed cover; pageListId so the
@@ -582,6 +603,9 @@ class ReaderPageController extends GetxController {
       '${booksController.mangaIdPrefix}::${updatedManga.id}',
       booksController.bodyId,
     ]);
-    update([imageListId, pageListId]);
+    if (_exiting) return;
+    state.changeReadingMode(readSetting.readingMode.value);
+    persistToDb();
+    update([pageId]);
   }
 }

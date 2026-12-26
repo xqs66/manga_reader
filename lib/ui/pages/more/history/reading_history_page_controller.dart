@@ -7,6 +7,7 @@ import 'package:manga_reader/models/read_info.dart';
 import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
+import 'package:manga_reader/settings/read_setting.dart';
 
 import 'reading_history_page_state.dart';
 
@@ -56,7 +57,7 @@ class ReadingHistoryPageController extends GetxController {
     await Get.toNamed(Routes.reader, arguments: ReadInfo(
       mangaInfo: real,
       pageCount: real.pageCount,
-      lastReadIndex: real.lastReadPage,
+      lastReadIndex: readSetting.continueFromLastRead.value ? real.lastReadPage : 0,
     ));
     // Refresh progress after returning from reader
     loadHistory();

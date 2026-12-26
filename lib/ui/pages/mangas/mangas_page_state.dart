@@ -19,14 +19,28 @@ class MangasPageState extends MangaListLayoutState {
 
   bool get isSelectedAll => selectedMangaIds.length == mangas.length;
 
-  List<Manga> get selectedMangas =>
-      mangas.where((m) => selectedMangaIds.contains(m.id)).toList();
+  /// Selected mangas in pick order (LinkedHashSet insertion order), so a merge
+  /// numbers pages in the sequence the user selected them.
+  List<Manga> get selectedMangas {
+    final byId = {for (final m in mangas) m.id: m};
+    final result = <Manga>[];
+    for (final id in selectedMangaIds) {
+      final manga = byId[id];
+      if (manga != null) result.add(manga);
+    }
+    return result;
+  }
 
   bool toDefaultGroupOnceDelete = true;
 
   bool get deleteOnceGroupDeleted => !toDefaultGroupOnceDelete;
 
   bool isRefreshing = false;
+
+  bool mergeOutputAsZip = false;
+  bool mergeDeleteSource = false;
+  int mergeProgress = 0;
+  int mergeTotal = 0;
 
   String? currentGridGroup;
 

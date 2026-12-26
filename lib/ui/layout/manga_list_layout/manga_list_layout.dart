@@ -18,7 +18,7 @@ mixin MangaListLayout<C extends MangaListLayoutController,
     return TextField(
       autofocus: true,
       controller: state.searchTextController,
-      onChanged: controller.handleSearch,
+      onChanged: (_) => controller.handleSearch(),
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
         hintText: AppStrings.searchHint,
@@ -28,7 +28,7 @@ mixin MangaListLayout<C extends MangaListLayoutController,
             ? IconButton(
                 onPressed: () {
                   state.searchTextController.clear();
-                  controller.handleSearch('');
+                  controller.handleSearch();
                 },
                 icon: const Icon(Icons.clear_rounded, size: 20),
               )

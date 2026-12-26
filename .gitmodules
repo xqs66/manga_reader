@@ -1,0 +1,3 @@
+[submodule "packages/photo_view"]
+	path = packages/photo_view
+	url = https://github.com/xqs66/photo_view.git

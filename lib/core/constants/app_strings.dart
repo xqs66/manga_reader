@@ -111,6 +111,7 @@ class AppStrings {
   static const imageLoadFailedRetry = '图片加载失败，请返回重试';
   static const mangaInfo = '漫画信息';
   static const lastReadTime = '上次阅读时间';
+  static const modifiedTime = '修改时间';
   static const pageCount = '页数';
   static const deleteImageFailed = '删除图片失败';
   static const deleteZipImageFailed = '删除ZIP图片失败';
@@ -225,6 +226,8 @@ class AppStrings {
   static const mergeMangas = '合并漫画为合集';
   static const mergeMangasSubtitle = '将多部漫画按顺序合并为一个合集';
   static const mergeManga = '合并漫画';
+  static const merge = '合并';
+  static const mergeToCollection = '合并为合集';
   static const newCollection = '新建合集';
   static const enterCollectionName = '请输入合集名称';
   static const enterCollectionNameShort = '请输入合集名';
@@ -233,6 +236,9 @@ class AppStrings {
   static const startMerge = '开始合并';
   static const selectMangasToMerge = '请选择要合并的漫画';
   static const targetExists = '目标路径已存在，请重新输入合集名';
+  static const invalidCollectionName = r'合集名不能包含 \ / : * ? " < > | 等字符';
+  static const reservedCollectionNameExt = '合集名不能以 .zip、.cbz、.epub 结尾';
+  static const outputDirNotEmpty = '输出目录已存在且不为空';
   static const merging = '正在合并...';
   static const mergeSuccess = '合并成功';
   static const mergeFailed = '合并失败';
@@ -245,7 +251,7 @@ class AppStrings {
   static const noMangaInDir = '该目录下未发现漫画';
 
   static String confirmArchiveContent(int count) =>
-      '将 $count 部漫画打包为 ZIP，源文件将自动删除。';
+      '将 $count 部漫画打包为 ZIP，校验成功后删除原图。已有同名 ZIP 或含其他文件、子目录的漫画会跳过。';
 
   static const archiveMangas = '归档漫画';
   static const archiveMangasSubtitle = '将漫画打包为 ZIP 压缩包';

@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show OrderingMode, OrderingTerm, Variable;
+import 'package:drift/drift.dart' show OrderingMode, OrderingTerm, Value, Variable;
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/database/database.dart';
 
@@ -82,6 +82,14 @@ class MangaDao {
     return (appDb.update(appDb.manga)
           ..where((manga) => manga.id.equals(mangaCompanion.id.value)))
         .write(mangaCompanion);
+  }
+
+  static Future<void> saveProgress(String id, int page, DateTime time) {
+    return updateManga(MangaCompanion(
+      id: Value(id),
+      lastReadPage: Value(page),
+      lastReadTime: Value(time),
+    ));
   }
 
   static Future<void> updateMangas(List<MangaCompanion> mangas) {

@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:get/get.dart';
+import 'package:path/path.dart' as p;
 import 'package:manga_reader/core/enums/sort_mode.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/repository/remote_manga_repository.dart';
@@ -24,13 +26,16 @@ import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/ui/widgets/dialogs/loading_dialog.dart';
+import 'package:manga_reader/ui/widgets/dialogs/merge_progress_dialog.dart';
 
 class MangasPageController
     extends MangaListLayoutController<MangasPageState> {
-  MangaRepository _repo;
+  final MangaRepository _localRepo;
+  MangaRepository? _remoteRepo;
+  MangaRepository get _repo => _remoteRepo ?? _localRepo;
 
   MangasPageController({MangaRepository? repo})
-    : _repo = repo ?? Get.find<MangaRepository>();
+    : _localRepo = repo ?? Get.find<MangaRepository>();
 
   @override
   final state = MangasPageState();
@@ -43,22 +48,42 @@ class MangasPageController
   final mangasInGroupIdPrefix = 'MangasInGroup';
   final deleteGroupDialogId = 'deleteGroupDialogId';
   final refreshProgressId = 'refreshProgressId';
+  final mergeDialogId = 'mergeDialogId';
+  final mergeProgressId = 'mergeProgressId';
+
+  final mergeNameController = TextEditingController();
+  bool _isMerging = false;
 
   static const _lastPathKey = 'last_source_path';
   static const _lastGroupKey = 'last_group_name';
   static const _sortModeKey = 'sort_mode';
   static const _sortAscKey = 'sort_ascending';
-  bool _autoRestoreAttempted = false;
+  int _directoryVersion = 0;
+  late final Worker _layoutListener;
+
+  @override
+  void onClose() {
+    _directoryVersion++;
+    _layoutListener.dispose();
+    listScrollController.dispose();
+    mergeNameController.dispose();
+    super.onClose();
+  }
 
   @override
   void onInit() {
     super.onInit();
     _restoreSort();
     state.connectedServers = _loadSavedServers();
-    ever(readSetting.bookshelfLayout, (_) {
-      state.currentGridGroup = null;
+    _layoutListener = ever(readSetting.bookshelfLayout, (_) {
       update([bodyId, appBarId]);
     });
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    if (!isClosed && state.isAtRoot) _restoreDirectory();
   }
 
   void _restoreSort() {
@@ -73,47 +98,60 @@ class MangasPageController
     storageService.write(_sortAscKey, state.sortAscending);
   }
 
-  Future<void> tryAutoRestore() async {
-    if (_autoRestoreAttempted || !state.isAtRoot) return;
-    _autoRestoreAttempted = true;
+  void _restoreDirectory() {
+    // LocalMangaService finishes the initial scan before runApp.
     final path = storageService.read<String>(_lastPathKey);
     if (path == null) return;
     if (!localMangaService.settingPath2Mangas.containsKey(path)) {
-      _autoRestoreAttempted = false;
-      Future.delayed(const Duration(seconds: 1), () => tryAutoRestore());
+      _clearSavedDirectory();
       return;
     }
-    await enterMangaDir(path);
-    final group = storageService.read<String>(_lastGroupKey);
-    if (group != null && state.groups.contains(group)) {
-      state.currentGridGroup = group;
-      update([bodyId, appBarId]);
-    }
+    enterMangaDir(path, restoredGroup: storageService.read<String>(_lastGroupKey));
   }
 
-  void handlePopNext() {
-    if (state.isRemotePath) {
-      _reloadRemoteMangas();
-    } else {
-      state.mangas =
-          localMangaService.settingPath2Mangas[state.currentPath] ?? [];
-      _syncGroupsFromPath();
-      _applySort();
-    }
-    update([bodyId]);
+  void _clearSavedDirectory() {
+    storageService.remove(_lastPathKey);
+    storageService.remove(_lastGroupKey);
   }
 
-  Future<void> enterMangaDir(String path, {MangaRepository? repo}) async {
+  Future<void> handlePopNext() async {
+    if (state.isAtRoot) {
+      update([bodyId]);
+      return;
+    }
+    if (state.isRemotePath) return _reloadRemoteMangas();
+    final mangas = localMangaService.settingPath2Mangas[state.currentPath];
+    if (mangas == null) {
+      backToRoot();
+      return;
+    }
+    state.mangas = mangas;
+    _applySort();
+    final version = _directoryVersion;
+    await _syncGroupsFromPath();
+    if (version == _directoryVersion) update([bodyId, appBarId]);
+  }
+
+  Future<void> enterMangaDir(String path, {
+    MangaRepository? repo,
+    String? restoredGroup,
+  }) async {
+    final version = ++_directoryVersion;
     state.isAtRoot = false;
+    state.isRefreshing = false;
     state.currentPath = path;
     state.currentGridGroup = null;
+    state.groups = [];
+    state.displayGroups.clear();
+    _remoteRepo = repo;
+    state.isRemotePath = repo != null;
 
     if (repo != null) {
-      _repo = repo;
-      state.isRemotePath = true;
+      _clearSavedDirectory();
       final result = await repo.loadMangasInDir(Directory(path));
+      if (version != _directoryVersion) return;
       if (result is Ok<List<Manga>>) {
-        state.mangas = result.value;
+        state.mangas = result.value.toList();
       } else {
         state.mangas = [];
         Fluttertoast.showToast(msg: AppStrings.loadRemoteMangasFailed);
@@ -121,18 +159,22 @@ class MangasPageController
       // Extract groups from manga data for remote paths
       _extractGroupsFromMangas();
     } else {
-      _repo = Get.find<MangaRepository>();
-      state.isRemotePath = false;
       state.mangas = localMangaService.settingPath2Mangas[path] ?? [];
       await _syncGroupsFromPath();
+      if (version != _directoryVersion) return;
+      storageService.write(_lastPathKey, path);
+      if (restoredGroup != null && state.groups.contains(restoredGroup)) {
+        state.currentGridGroup = restoredGroup;
+      } else {
+        storageService.remove(_lastGroupKey);
+      }
     }
 
     if (state.sortMode == SortMode.random) {
       state.mangas.shuffle(Random());
     }
-    _syncCacheAndUpdate();
-    storageService.write(_lastPathKey, path);
-    update([bodyId, normalAppBarActionsId, appBarId]);
+    _applySort();
+    update([normalAppBarActionsId, appBarId]);
   }
 
   void _extractGroupsFromMangas() {
@@ -147,12 +189,23 @@ class MangasPageController
   }
 
   Future<void> _reloadRemoteMangas() async {
+    final version = _directoryVersion;
     final path = state.currentPath;
     if (path == null) return;
     final result = await _repo.loadMangasInDir(Directory(path));
+    if (version != _directoryVersion) return;
     if (result is Ok<List<Manga>>) {
-      state.mangas = result.value;
+      final mangas = result.value.toList();
+      if (state.sortMode == SortMode.random) {
+        final order = {for (final (i, m) in state.mangas.indexed) m.id: i};
+        mangas.sort((a, b) => (order[a.id] ?? order.length)
+            .compareTo(order[b.id] ?? order.length));
+      }
+      state.mangas = mangas;
       _extractGroupsFromMangas();
+      if (state.currentGridGroup != null && !state.groups.contains(state.currentGridGroup)) {
+        backFromGridGroup();
+      }
       _applySort();
     } else {
       Fluttertoast.showToast(msg: AppStrings.connectFailedCheckServer);
@@ -161,17 +214,23 @@ class MangasPageController
   }
 
   void backToRoot() {
+    _directoryVersion++;
     state.isAtRoot = true;
+    state.currentPath = null;
+    state.isRefreshing = false;
+    state.currentGridGroup = null;
+    state.mangas = [];
+    state.groups = [];
     state.isRemotePath = false;
     state.currentServer = null;
-    _repo = Get.find<MangaRepository>();
-    storageService.remove(_lastPathKey);
+    _remoteRepo = null;
+    _clearSavedDirectory();
     update([bodyId, normalAppBarActionsId, appBarId]);
   }
 
   void enterGridGroup(String groupName) {
     state.currentGridGroup = groupName;
-    storageService.write(_lastGroupKey, groupName);
+    if (!state.isRemotePath) storageService.write(_lastGroupKey, groupName);
     update([bodyId, normalAppBarActionsId, appBarId]);
   }
 
@@ -188,19 +247,24 @@ class MangasPageController
             .toList();
 
   Future<void> _syncGroupsFromPath() async {
+    final version = _directoryVersion;
     final path = state.currentPath;
     if (path == null) return;
     final result = await _repo.fetchGroups(path);
+    if (version != _directoryVersion) return;
     if (result is Ok<List<GroupInfo>>) {
-      if (result.value.isEmpty) {
+      final groups = result.value.map((g) => g.name).toList();
+      if (!groups.contains(Constants.defaultGroupName)) {
         await _repo.addGroup(Constants.defaultGroupName, path);
-        state.groups = [Constants.defaultGroupName];
-      } else {
-        state.groups = result.value.map((g) => g.name).toList();
-        state.displayGroups.clear();
-        for (final g in result.value) {
-          if (g.isExpanded) state.displayGroups.add(g.name);
-        }
+        if (version != _directoryVersion) return;
+        groups.insert(0, Constants.defaultGroupName);
+      }
+      state.groups = groups;
+      state.displayGroups
+        ..clear()
+        ..addAll(result.value.where((g) => g.isExpanded).map((g) => g.name));
+      if (state.currentGridGroup != null && !groups.contains(state.currentGridGroup)) {
+        backFromGridGroup();
       }
     } else {
       LogUtil.e('Failed to fetch groups for path $path',
@@ -209,76 +273,83 @@ class MangasPageController
   }
 
   Future<void> handleAddGroupToPath(String name, String path) async {
-    final result = await _repo.addGroup(name, path);
+    final result = await _localRepo.addGroup(name, path);
     if (result is Ok) {
-      if (state.currentPath == path) state.groups.add(name);
+      if (!state.isRemotePath && state.currentPath == path) state.groups.add(name);
       update([bodyId]);
     }
   }
 
   Future<void> handleRenameGroupInPath(
     String oldName, String newName, String path) async {
-    await _repo.removeGroup(oldName, path);
-    await _repo.addGroup(newName, path);
+    final added = await _localRepo.addGroup(newName, path);
+    if (added is Err) {
+      Fluttertoast.showToast(msg: added.message);
+      return;
+    }
     final mangas = localMangaService.settingPath2Mangas[path] ?? [];
     final ids =
         mangas.where((m) => m.groupName == oldName).map((m) => m.id).toSet();
-    final result = await _repo.moveMangasToGroup(ids, newName);
+    final result = await _localRepo.moveMangasToGroup(ids, newName);
     if (result is Ok) {
+      await _localRepo.removeGroup(oldName, path);
       for (final m in mangas.where((m) => m.groupName == oldName)) {
         mangas[mangas.indexOf(m)] = m.copyWith(groupName: newName);
       }
-      if (state.currentPath == path) {
-        state.groups[state.groups.indexOf(oldName)] = newName;
-        if (state.currentGridGroup == oldName) state.currentGridGroup = newName;
+      if (!state.isRemotePath && state.currentPath == path) {
+        final index = state.groups.indexOf(oldName);
+        if (index >= 0) state.groups[index] = newName;
+        if (state.currentGridGroup == oldName) enterGridGroup(newName);
+        refreshSearchResults();
       }
       update([bodyId, appBarId]);
+    } else {
+      await _localRepo.removeGroup(newName, path);
+      Fluttertoast.showToast(msg: result.errMessage ?? AppStrings.moveGroupFailed);
     }
   }
 
   Future<void> handleDeleteGroupInPath(String groupName, String path) async {
+    final mangas = localMangaService.settingPath2Mangas[path] ?? [];
+    final members = mangas.where((m) => m.groupName == groupName).toList();
     if (state.toDefaultGroupOnceDelete) {
-      final mangas = localMangaService.settingPath2Mangas[path] ?? [];
-      final ids = mangas
-          .where((m) => m.groupName == groupName)
-          .map((m) => m.id)
-          .toSet();
-      await _repo.moveMangasToGroup(ids, Constants.defaultGroupName);
+      final moved = await _localRepo.moveMangasToGroup(
+        members.map((m) => m.id).toSet(), Constants.defaultGroupName);
+      if (moved is Err) {
+        Fluttertoast.showToast(msg: moved.message);
+        return;
+      }
+      for (var i = 0; i < mangas.length; i++) {
+        if (mangas[i].groupName == groupName) {
+          mangas[i] = mangas[i].copyWith(groupName: Constants.defaultGroupName);
+        }
+      }
     } else {
-      final mangas = localMangaService.settingPath2Mangas[path] ?? [];
-      final toDelete = mangas.where((m) => m.groupName == groupName).toList();
-      localMangaService.deleteMangas(toDelete);
+      final deleted = await _localRepo.deleteMangas(members);
+      if (deleted is Err) {
+        Fluttertoast.showToast(msg: deleted.message);
+        return;
+      }
+      mangas.removeWhere((m) => m.groupName == groupName);
     }
-    await _repo.removeGroup(groupName, path);
-    if (state.currentPath == path) {
+    final removed = await _localRepo.removeGroup(groupName, path);
+    if (removed is Err) {
+      Fluttertoast.showToast(msg: removed.message);
+      return;
+    }
+    if (!state.isRemotePath && state.currentPath == path) {
       state.groups.remove(groupName);
-      if (state.currentGridGroup == groupName) state.currentGridGroup = null;
+      if (state.currentGridGroup == groupName) backFromGridGroup();
+      refreshSearchResults();
     }
     update([bodyId, appBarId]);
   }
 
   Future<void> handleRenameGroup(String oldName, String newName) async {
-    if (!state.groups.contains(oldName)) return;
+    if (state.isRemotePath || !state.groups.contains(oldName)) return;
     final path = state.currentPath;
     if (path == null) return;
-    await _repo.removeGroup(oldName, path);
-    await _repo.addGroup(newName, path);
-    final result = await _repo.moveMangasToGroup(
-      state.mangas
-          .where((m) => m.groupName == oldName)
-          .map((m) => m.id)
-          .toSet(),
-      newName,
-    );
-    if (result is Ok) {
-      state.groups[state.groups.indexOf(oldName)] = newName;
-      if (state.currentGridGroup == oldName) state.currentGridGroup = newName;
-      for (final m in state.mangas.where((m) => m.groupName == oldName)) {
-        state.mangas[state.mangas.indexOf(m)] =
-            m.copyWith(groupName: newName);
-      }
-      update([bodyId, appBarId]);
-    }
+    await handleRenameGroupInPath(oldName, newName, path);
   }
 
   void toggleGroupExpand(int index) {
@@ -336,7 +407,9 @@ class MangasPageController
       state.sortAscending = !state.sortAscending;
     } else {
       state.sortMode = mode;
-      state.sortAscending = mode != SortMode.lastRead;
+      // Time-based modes read best newest-first.
+      state.sortAscending =
+          mode != SortMode.lastRead && mode != SortMode.modifiedTime;
     }
     _applySort();
     _saveSort();
@@ -347,7 +420,7 @@ class MangasPageController
     state.sortAscending = false;
     _saveSort();
     state.mangas.shuffle(Random());
-    _syncCacheAndUpdate();
+    _refreshViews();
   }
 
   void _applySort() {
@@ -355,15 +428,17 @@ class MangasPageController
       // Random order is set once via _shuffleMangas / enterMangaDir.
       // _applySort on its own (e.g. from handlePopNext) must not re-shuffle
       // — just sync the cache and redraw.
-      _syncCacheAndUpdate();
+      _refreshViews();
       return;
     }
     int cmp(Manga a, Manga b) {
       return switch (state.sortMode) {
-        SortMode.title => a.title.compareTo(b.title),
+        SortMode.title => FileUtil.naturalCompare(a.title, b.title),
         SortMode.lastRead => (a.lastReadTime ?? DateTime(2000))
             .compareTo(b.lastReadTime ?? DateTime(2000)),
         SortMode.pageCount => a.pageCount.compareTo(b.pageCount),
+        SortMode.modifiedTime => (a.modifiedTime ?? DateTime(2000))
+            .compareTo(b.modifiedTime ?? DateTime(2000)),
         SortMode.random => 0,
       };
     }
@@ -372,13 +447,15 @@ class MangasPageController
     } else {
       state.mangas.sort((a, b) => cmp(b, a));
     }
-    _syncCacheAndUpdate();
+    _refreshViews();
   }
 
-  void _syncCacheAndUpdate() {
-    if (state.currentPath != null && !state.isRemotePath) {
-      localMangaService.settingPath2Mangas[state.currentPath!] = state.mangas;
-    }
+  void _refreshViews() {
+    // Local directories already share the service list. Never reinsert a
+    // removed source when a previous route finishes refreshing.
+    // Search results are a filtered view of [state.mangas], so they must be
+    // re-derived after any reorder/addition/removal.
+    refreshSearchResults();
     update([bodyId]);
   }
 
@@ -486,57 +563,45 @@ class MangasPageController
 
   Future<void> handleDeleteGroup(String groupName) async {
     final path = state.currentPath;
-    if (path == null) return;
+    if (state.isRemotePath || path == null) return;
 
     Get.back(); // close confirm dialog
-    await runWithLoading(() async {
-      if (state.toDefaultGroupOnceDelete) {
-        await _repo.resetMangasToDefaultGroup(groupName, path);
-        for (var i = 0; i < state.mangas.length; i++) {
-          if (state.mangas[i].groupName == groupName) {
-            state.mangas[i] =
-                state.mangas[i].copyWith(groupName: Constants.defaultGroupName);
-          }
-        }
-      } else {
-        final mangas = localMangaService.settingPath2Mangas[path] ?? [];
-        final toDelete =
-            mangas.where((m) => m.groupName == groupName).toList();
-        await localMangaService.deleteMangas(toDelete);
-        state.mangas.removeWhere((m) => m.groupName == groupName);
-      }
-      final result = await _repo.removeGroup(groupName, path);
-      if (result is Err) {
-        Fluttertoast.showToast(msg: result.message);
-        return;
-      }
-      state.groups.remove(groupName);
-      if (state.currentGridGroup == groupName) state.currentGridGroup = null;
-      _syncCacheAndUpdate();
-      update([bodyId, appBarId]);
-    }, message: AppStrings.deleting);
+    await runWithLoading(() => handleDeleteGroupInPath(groupName, path),
+        message: AppStrings.deleting);
   }
 
   Future<void> refreshMangas() async {
-    if (state.currentPath == null) return;
+    if (state.isRefreshing) return;
+    final version = _directoryVersion;
+    final path = state.currentPath;
     state.isRefreshing = true;
     update([refreshProgressId]);
 
-    if (state.isRemotePath) {
-      final result = await _repo.refreshMangasInDir(Directory(state.currentPath!));
-      if (result is Ok) {
-        _reloadRemoteMangas();
+    try {
+      if (path == null) {
+        for (final source in localMangaService.settingPath2Mangas.keys.toList()) {
+          if (version != _directoryVersion) return;
+          await localMangaService.refreshMangasInDir(Directory(source));
+        }
+      } else if (state.isRemotePath) {
+        await _reloadRemoteMangas();
+      } else {
+        await localMangaService.refreshMangasInDir(Directory(path));
+        if (version != _directoryVersion) return;
+        if (state.sortMode == SortMode.random) {
+          localMangaService.settingPath2Mangas[path]?.shuffle();
+        }
+        await handlePopNext();
       }
-    } else {
-      await localMangaService.refreshMangasInDir(Directory(state.currentPath!));
-      state.mangas =
-          localMangaService.settingPath2Mangas[state.currentPath] ?? [];
-      _syncGroupsFromPath();
-      _applySort();
+    } catch (e) {
+      LogUtil.e(AppStrings.refreshFailed, error: e);
+      Fluttertoast.showToast(msg: AppStrings.refreshFailed);
+    } finally {
+      if (version == _directoryVersion) {
+        state.isRefreshing = false;
+        update([bodyId, refreshProgressId]);
+      }
     }
-
-    state.isRefreshing = false;
-    update([bodyId, refreshProgressId]);
   }
 
   Future<void> handleDeleteManga(Manga manga) async {
@@ -689,5 +754,170 @@ class MangasPageController
       toggleSelectMode();
       update([bodyId]);
     }, message: AppStrings.deleting);
+  }
+
+  // ── Merge methods ──
+
+  /// Clears the merge dialog controls before it is opened, so cancelling and
+  /// reopening never shows values left over from a previous attempt.
+  void prepareMergeDialog() {
+    mergeNameController.clear();
+    state.mergeOutputAsZip = false;
+    state.mergeDeleteSource = false;
+  }
+
+  void handleToggleMergeOutputAsZip(bool? value) {
+    state.mergeOutputAsZip = value ?? false;
+    update([mergeDialogId]);
+  }
+
+  void handleToggleMergeDeleteSource(bool? value) {
+    state.mergeDeleteSource = value ?? false;
+    update([mergeDialogId]);
+  }
+
+  /// Merges the selected mangas into a new collection placed in the directory
+  /// currently being browsed.
+  Future<void> handleMergeSelected() async {
+    if (_isMerging) return;
+    final name = mergeNameController.text.trim();
+    if (name.isEmpty) {
+      Fluttertoast.showToast(msg: AppStrings.enterCollectionName);
+      return;
+    }
+    final nameError = _validateMergeName(name);
+    if (nameError != null) {
+      Fluttertoast.showToast(msg: nameError);
+      return;
+    }
+    final path = state.currentPath;
+    if (path == null) return;
+    final selected = state.selectedMangas;
+    if (selected.isEmpty) {
+      Fluttertoast.showToast(msg: AppStrings.selectMangasToMerge);
+      return;
+    }
+
+    final outputPath = p.join(path, name);
+    final finalPath = state.mergeOutputAsZip ? '$outputPath.zip' : outputPath;
+    // ZIP mode writes into [outputPath] first and deletes it after packing, so
+    // an existing directory there would be destroyed even when [finalPath] is
+    // still free.
+    if (Directory(outputPath).existsSync() ||
+        File(outputPath).existsSync() ||
+        Directory(finalPath).existsSync() ||
+        File(finalPath).existsSync()) {
+      Fluttertoast.showToast(msg: AppStrings.targetExists);
+      return;
+    }
+
+    _isMerging = true;
+    Get.back(); // close the input dialog
+    state.mergeProgress = 0;
+    state.mergeTotal = 0;
+    Get.dialog(_buildMergeProgressDialog(), barrierDismissible: false);
+
+    final result = await _repo.mergeMangas(
+      selected,
+      Directory(outputPath),
+      outputAsZip: state.mergeOutputAsZip,
+      onProgress: (current, total) {
+        state.mergeProgress = current;
+        state.mergeTotal = total;
+        update([mergeProgressId]);
+      },
+    );
+    try {
+      await _onMergeCompleted(selected, result);
+    } finally {
+      _isMerging = false;
+    }
+  }
+
+  String? _validateMergeName(String name) {
+    if (name == '.' ||
+        name == '..' ||
+        RegExp(r'[\\/:*?"<>|]').hasMatch(name)) {
+      return AppStrings.invalidCollectionName;
+    }
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.zip') ||
+        lower.endsWith('.cbz') ||
+        lower.endsWith('.epub')) {
+      return AppStrings.reservedCollectionNameExt;
+    }
+    return null;
+  }
+
+  Future<void> _onMergeCompleted(List<Manga> merged, Result<Manga> result) async {
+    final outputManga = result.okValue;
+    if (outputManga == null) {
+      if (result is Err<Manga>) {
+        LogUtil.e(AppStrings.mergeFailed, error: result.error);
+      }
+      Fluttertoast.showToast(
+        msg: result.errMessage ?? AppStrings.mergeFailed,
+      );
+      // Keep the selection and dialog state so the user can retry.
+      update([bodyId, appBarId]);
+      _closeMergeProgressDialog();
+      return;
+    }
+
+    // The product inherits the group being browsed; otherwise it lands in the
+    // default group and stays invisible while the user is inside another one.
+    var product = outputManga;
+    final group = state.currentGridGroup;
+    if (group != null && outputManga.groupName != group) {
+      final moveResult = await _repo.moveMangasToGroup({outputManga.id}, group);
+      if (moveResult is Ok) {
+        product = outputManga.copyWith(groupName: group);
+      } else {
+        // Leaving the product in the default group would hide it from the
+        // group view, so fall back to showing the whole directory instead.
+        LogUtil.e(AppStrings.moveGroupFailed, error: moveResult.errMessage);
+        backFromGridGroup();
+      }
+    }
+
+    if (state.mergeDeleteSource) {
+      final deleteResult = await _repo.deleteMangas(merged, showToast: false);
+      if (deleteResult is Err) {
+        LogUtil.e(AppStrings.batchDeleteMangaFailed, error: deleteResult.error);
+        Fluttertoast.showToast(msg: deleteResult.message);
+      } else {
+        _removeMangasFromLists(merged);
+      }
+    }
+
+    state.mangas.add(product);
+    mergeNameController.clear();
+    state.selectedMangaIds.clear();
+    state.mergeDeleteSource = false;
+    state.mergeOutputAsZip = false;
+    if (state.isSelectMode) toggleSelectMode();
+    _applySort();
+    update([appBarId]);
+    Fluttertoast.showToast(msg: AppStrings.mergeSuccess);
+    _closeMergeProgressDialog();
+  }
+
+  void _removeMangasFromLists(List<Manga> mangas) {
+    state.mangas.removeWhere((m) => mangas.contains(m));
+    state.searchedMangas.removeWhere((m) => mangas.contains(m));
+  }
+
+  void _closeMergeProgressDialog() {
+    if (Get.isDialogOpen ?? false) Get.back();
+  }
+
+  Widget _buildMergeProgressDialog() {
+    return GetBuilder<MangasPageController>(
+      id: mergeProgressId,
+      builder: (_) => MergeProgressDialog(
+        current: state.mergeProgress,
+        total: state.mergeTotal,
+      ),
+    );
   }
 }

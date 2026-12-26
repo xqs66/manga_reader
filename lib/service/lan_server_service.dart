@@ -7,6 +7,7 @@ import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/core/utils/zip_reader.dart';
+import 'package:manga_reader/database/dao/manga_dao.dart';
 import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
@@ -330,18 +331,23 @@ class LanServerService with ServiceBeanMixin implements ServiceLifeCircleBean {
     try {
       final body = await request.readAsString();
       final json = jsonDecode(body) as Map<String, dynamic>;
-      final lastReadPage = json['lastReadPage'] as int? ?? 0;
+      final lastReadPage = json['lastReadPage'];
 
       final manga = _findMangaById(id);
       if (manga == null) return shelf.Response.notFound('{}');
 
-      // Update in-memory cache
+      if (lastReadPage is! int || lastReadPage < 0 || lastReadPage >= manga.pageCount) {
+        return shelf.Response.badRequest();
+      }
+      final now = DateTime.now();
+      await MangaDao.saveProgress(id, lastReadPage, now);
+
       final parentPath = Directory(manga.path).parent.path;
       final list = localMangaService.settingPath2Mangas[parentPath];
       if (list != null) {
         final i = list.indexWhere((m) => m.id.value == id);
         if (i != -1) {
-          list[i] = manga.copyWith(lastReadPage: lastReadPage);
+          list[i] = list[i].copyWith(lastReadPage: lastReadPage, lastReadTime: now);
         }
       }
 
@@ -373,6 +379,7 @@ class LanServerService with ServiceBeanMixin implements ServiceLifeCircleBean {
         'size': m.size,
         'lastReadPage': m.lastReadPage,
         'lastReadTime': m.lastReadTime?.toUtc().toIso8601String(),
+        'modifiedTime': m.modifiedTime?.toUtc().toIso8601String(),
         'groupName': m.groupName,
         'type': _isZipType(m.path) ? 2 : 1,
       };

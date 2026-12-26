@@ -191,7 +191,6 @@ class MangasPage extends StatefulWidget
     return GetBuilder<MangasPageController>(
       id: controller.bodyId,
       builder: (_) {
-        controller.tryAutoRestore();
         return Column(
           children: [
             _buildRefreshIndicator(),
@@ -440,13 +439,13 @@ class MangasPage extends StatefulWidget
             allMangas: state.mangas,
             controller: controller,
             onEnter: controller.enterGridGroup,
-            deleteGroupDialogBuilder: _buildDeleteGroupDialog,
+            deleteGroupDialogBuilder: state.isRemotePath ? null : _buildDeleteGroupDialog,
           )
         : GroupListView(
             groups: state.groups,
             allMangas: state.mangas,
             onEnter: controller.enterGridGroup,
-            deleteGroupDialogBuilder: _buildDeleteGroupDialog,
+            deleteGroupDialogBuilder: state.isRemotePath ? null : _buildDeleteGroupDialog,
           );
   }
 
@@ -625,6 +624,19 @@ class MangasPage extends StatefulWidget
                 ),
               if (!isRemote)
                 _buildBottomAction(
+                  icon: Icons.merge_rounded,
+                  label: AppStrings.merge,
+                  onPressed: () {
+                    if (state.selectedMangaIds.isEmpty) {
+                      Fluttertoast.showToast(msg: AppStrings.selectMangaFirst);
+                      return;
+                    }
+                    controller.prepareMergeDialog();
+                    Get.dialog(_buildMergeSelectedDialog());
+                  },
+                ),
+              if (!isRemote)
+                _buildBottomAction(
                   icon: Icons.delete_rounded,
                   label: AppStrings.delete,
                   color: Colors.red,
@@ -696,6 +708,54 @@ class MangasPage extends StatefulWidget
     );
   }
 
+  Widget _buildMergeSelectedDialog() {
+    return GetBuilder<MangasPageController>(
+      id: controller.mergeDialogId,
+      builder: (_) {
+        return CommonDialog(
+          title: AppStrings.mergeToCollection,
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: .start,
+              mainAxisSize: .min,
+              children: [
+                TextField(
+                  autofocus: true,
+                  controller: controller.mergeNameController,
+                  decoration: const InputDecoration(
+                    hintText: AppStrings.enterCollectionName,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  value: state.mergeOutputAsZip,
+                  onChanged: controller.handleToggleMergeOutputAsZip,
+                  title: const Text(AppStrings.outputAsZip),
+                  contentPadding: .zero,
+                  horizontalTitleGap: 0,
+                  controlAffinity: .leading,
+                  dense: true,
+                ),
+                CheckboxListTile(
+                  value: state.mergeDeleteSource,
+                  onChanged: controller.handleToggleMergeDeleteSource,
+                  title: const Text(AppStrings.deleteSourceAfterMerge),
+                  subtitle: const Text(AppStrings.irreversible),
+                  contentPadding: .zero,
+                  horizontalTitleGap: 0,
+                  controlAffinity: .leading,
+                  dense: true,
+                ),
+              ],
+            ),
+          ),
+          onConfirm: controller.handleMergeSelected,
+        );
+      },
+    );
+  }
+
   Widget _buildDeleteGroupDialog(String groupName) {
     return GetBuilder<MangasPageController>(
       id: controller.deleteGroupDialogId,
@@ -747,6 +807,12 @@ class _MangasPageState extends State<MangasPage> with RouteAware {
 
   @override
   void didPopNext() => widget.controller.handlePopNext();
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => widget.buildLayout(context);

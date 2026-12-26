@@ -51,7 +51,7 @@ class ArchiveMangasController extends GetxController {
   }
 
   Future<int> startArchive() async {
-    if (state.selectedMangas.isEmpty || state.selectedDir == null) return 0;
+    if (state.isWorking || state.selectedMangas.isEmpty || state.selectedDir == null) return 0;
 
     state.isWorking = true;
     state.progress = 0;

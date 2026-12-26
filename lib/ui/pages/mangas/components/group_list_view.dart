@@ -10,7 +10,7 @@ class GroupListView extends ListLayout {
   final List<String> groups;
   final List<Manga> allMangas;
   final void Function(String groupName) onEnter;
-  final Widget Function(String groupName) deleteGroupDialogBuilder;
+  final Widget Function(String groupName)? deleteGroupDialogBuilder;
 
   const GroupListView({
     super.key,
@@ -44,7 +44,7 @@ class GroupListView extends ListLayout {
         trailing: const Icon(Icons.chevron_right_rounded),
         shape: RoundedRectangleBorder(borderRadius: .circular(12)),
         onTap: () => onEnter(name),
-        onLongPress: name == Constants.defaultGroupName
+        onLongPress: name == Constants.defaultGroupName || deleteGroupDialogBuilder == null
             ? null
             : () => StyledActionSheet.show(
                   context: context,
@@ -52,7 +52,7 @@ class GroupListView extends ListLayout {
                     StyledAction(
                       label: AppStrings.deleteGroup,
                       isDestructive: true,
-                      onPressed: () => Get.dialog(deleteGroupDialogBuilder(name)),
+                      onPressed: () => Get.dialog(deleteGroupDialogBuilder!(name)),
                     ),
                   ],
                 ),

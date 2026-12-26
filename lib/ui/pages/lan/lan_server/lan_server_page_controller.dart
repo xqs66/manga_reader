@@ -37,22 +37,15 @@ class LanServerPageController extends GetxController {
       state.isRunning = true;
       state.address = lanServerService.address;
       state.token = lanServerService.token;
+      final host = state.address.split(':').first;
+      state.connectionUrl =
+          'mangareader://connect?host=$host&port=${lanServerService.port}&token=${state.token}';
     }
   }
 
   Future<void> startServer() async {
-    if (lanServerService.isRunning) {
-      _syncFromService();
-      update([bodyId]);
-      return;
-    }
-    final addr = await lanServerService.start();
-    state.isRunning = true;
-    state.address = addr;
-    state.token = lanServerService.token;
-    final host = addr.split(':')[0];
-    state.connectionUrl =
-        'mangareader://connect?host=$host&port=${lanServerService.port}&token=${lanServerService.token}';
+    if (!lanServerService.isRunning) await lanServerService.start();
+    _syncFromService();
     update([bodyId]);
   }
 

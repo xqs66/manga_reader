@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -79,7 +80,13 @@ class ZipReader {
       final localHeaderOffset = cd.getUint32(pos + 42, Endian.little);
 
       final nameBytes = cdBytes.sublist(pos + 46, pos + 46 + filenameLen);
-      final name = String.fromCharCodes(nameBytes);
+      String name;
+      try {
+        name = utf8.decode(nameBytes);
+      } on FormatException {
+        // Preserve the previous fallback for legacy non-UTF-8 archives.
+        name = String.fromCharCodes(nameBytes);
+      }
 
       entries.add(ZipEntryMeta(
         name: name,

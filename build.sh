@@ -30,9 +30,37 @@ win_path() {
   echo "$1" | sed 's|^/\(\w\)/|\1:/|' | sed 's|/|\\|g'
 }
 
+# 镜像站偶尔会用反爬 HTML 顶替 Gradle 发行包下载，留下极小的坏 zip，
+# 导致 "zip END header not found"。检测到就删掉并用 curl 重新下载。
+fix_gradle_dist() {
+  local props="$BASE_DIR/android/gradle/wrapper/gradle-wrapper.properties"
+  [ -f "$props" ] || return 0
+  local url name base dir d zip
+  url=$(sed -n 's/^distributionUrl=//p' "$props" | sed 's/\\//g')
+  [ -n "$url" ] || return 0
+  name="${url##*/}"
+  base="${name%.zip}"
+  dir="$HOME/.gradle/wrapper/dists/$base"
+  [ -d "$dir" ] || return 0
+  for d in "$dir"/*/; do
+    zip="${d}${name}"
+    [ -f "$zip" ] || continue
+    if [ "$(stat -c%s "$zip" 2>/dev/null || echo 0)" -lt 1048576 ]; then
+      echo "  检测到损坏的 Gradle 发行包，正在重新下载..."
+      rm -f "$zip" "${zip}.ok"
+      if command -v curl >/dev/null 2>&1 && curl -fsSL --retry 3 -o "$zip" "$url"; then
+        echo "  Gradle 发行包已修复"
+      else
+        echo "  自动修复失败，请手动执行：curl -L -o \"$zip\" \"$url\""
+      fi
+    fi
+  done
+}
+
 # ── Android ──
 echo "[1/4] 打包 Android (分 ABI)..."
 cd "$BASE_DIR"
+fix_gradle_dist
 if flutter build apk --release --split-per-abi; then
   for f in build/app/outputs/flutter-apk/app-*-release.apk; do
     [ -f "$f" ] || continue
@@ -48,8 +76,15 @@ fi
 echo "[2/4] 打包 Windows..."
 cd "$BASE_DIR"
 if flutter build windows --release; then
-  cp build/windows/x64/runner/Release/manga_reader.exe "$BUILD_DIR/manga_reader-windows-x64_${BUILD_TIME}.exe"
-  echo "  → manga_reader-windows-x64_${BUILD_TIME}.exe"
+  # .exe 只是启动器，必须连同 flutter_windows.dll、data/、插件 DLL 一起打包。
+  REL_DIR="build/windows/x64/runner/Release"
+  OUT_NAME="manga_reader-windows-x64_${BUILD_TIME}"
+  if powershell.exe -NoProfile -Command "Compress-Archive -Path '$(win_path "$BASE_DIR/$REL_DIR")\*' -DestinationPath '$(win_path "$BUILD_DIR/$OUT_NAME.zip")' -Force" >/dev/null 2>&1; then
+    echo "  → ${OUT_NAME}.zip"
+  else
+    cp -r "$REL_DIR" "$BUILD_DIR/$OUT_NAME"
+    echo "  → ${OUT_NAME}/ (压缩失败，已复制整个目录)"
+  fi
 else
   echo "  Windows 打包失败，跳过"
 fi
@@ -93,4 +128,4 @@ echo ""
 echo "=== 打包完成 ==="
 ls -lh "$BUILD_DIR" 2>/dev/null || echo "(无产物)"
 echo ""
-read -p "按回车退出..."
+read -p "按回车退出..." || true

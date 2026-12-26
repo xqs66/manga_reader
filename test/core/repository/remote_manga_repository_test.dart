@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,8 @@ class _FakeLanClientService extends LanClientService {
   int _pageCount = 42;
   String? lastUpdatedProgressId;
   int? lastUpdatedProgressPage;
+  Completer<void>? delayProgress;
+  int? pageAtFetch;
 
   // Configurable behavior
   bool failHealthCheck = false;
@@ -44,6 +47,7 @@ class _FakeLanClientService extends LanClientService {
   }) async {
     if (failFetch) throw Exception(failMessage);
     final list = _mangas[path] ?? [];
+    pageAtFetch = lastUpdatedProgressPage;
     final page = list.skip(offset).take(limit).toList();
     return (mangas: page, total: list.length);
   }
@@ -63,6 +67,7 @@ class _FakeLanClientService extends LanClientService {
 
   @override
   Future<void> updateProgress(String mangaId, int lastReadPage) async {
+    await delayProgress?.future;
     lastUpdatedProgressId = mangaId;
     lastUpdatedProgressPage = lastReadPage;
   }
@@ -196,6 +201,14 @@ void main() {
     });
 
     group('getMangaImages', () {
+      test('uses fresh page count and falls back to metadata when offline', () async {
+        final manga = _createTestManga('changed', pageCount: 8);
+        client._pageCount = 3;
+        expect(await repo.getMangaImagesAsync(manga), hasLength(3));
+        client.failFetch = true;
+        expect(await repo.getMangaImagesAsync(manga), hasLength(8));
+      });
+
       test('returns remote URL-based LocalImages', () {
         final manga = _createTestManga('img-test', pageCount: 5);
 
@@ -219,6 +232,19 @@ void main() {
     });
 
     group('updateMangaReadProgress', () {
+      test('returning to shelf waits for pending page updates', () async {
+        final delay = client.delayProgress = Completer<void>();
+        final first = repo.updateMangaReadProgress(MangaId('book'), 1);
+        final last = repo.updateMangaReadProgress(MangaId('book'), 4);
+        final refresh = repo.loadMangasInDir(Directory('/remote'));
+        await Future<void>.delayed(Duration.zero);
+        delay.complete();
+        await first;
+        await last;
+        await refresh;
+        expect(client.pageAtFetch, 4);
+      });
+
       test('delegates to client service', () async {
         await repo.updateMangaReadProgress(MangaId('prog-1'), 15);
 

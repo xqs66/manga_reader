@@ -13,7 +13,7 @@ class GroupGridView extends GridLayout {
   final List<Manga> allMangas;
   final MangasPageController controller;
   final void Function(String groupName) onEnter;
-  final Widget Function(String groupName) deleteGroupDialogBuilder;
+  final Widget Function(String groupName)? deleteGroupDialogBuilder;
 
   const GroupGridView({
     super.key,
@@ -42,7 +42,7 @@ class GroupGridView extends GridLayout {
       totalCount: mangas.length,
       width: cardWidth,
       onTap: () => onEnter(groupName),
-      onLongPress: groupName == Constants.defaultGroupName
+      onLongPress: groupName == Constants.defaultGroupName || deleteGroupDialogBuilder == null
           ? null
           : () => StyledActionSheet.show(
                 context: context,
@@ -51,7 +51,7 @@ class GroupGridView extends GridLayout {
                     label: AppStrings.deleteGroup,
                     isDestructive: true,
                     onPressed: () =>
-                        Get.dialog(deleteGroupDialogBuilder(groupName)),
+                        Get.dialog(deleteGroupDialogBuilder!(groupName)),
                   ),
                 ],
               ),

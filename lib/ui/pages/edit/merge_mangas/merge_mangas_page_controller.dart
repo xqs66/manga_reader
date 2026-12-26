@@ -10,7 +10,7 @@ import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
-import 'package:manga_reader/ui/widgets/progress_view.dart';
+import 'package:manga_reader/ui/widgets/dialogs/merge_progress_dialog.dart';
 import 'package:manga_reader/ui/widgets/styled_menu.dart';
 import 'package:path/path.dart' as p;
 
@@ -114,6 +114,12 @@ class MergeMangasPageController
       Fluttertoast.showToast(msg: AppStrings.targetExists);
       return;
     }
+    // ZIP output is built in [outputPath] first and deleted afterwards, so an
+    // existing directory there must be rejected as well.
+    if (Directory(outputPath).existsSync() || File(outputPath).existsSync()) {
+      Fluttertoast.showToast(msg: AppStrings.targetExists);
+      return;
+    }
     if (state.selectedMangas.isEmpty) {
       Fluttertoast.showToast(msg: AppStrings.selectMangasToMerge);
       Get.back();
@@ -174,7 +180,7 @@ class MergeMangasPageController
     state.selectedMangaIndexes.clear();
     state.selectedMangas.clear();
     update([bodyId, titleId, cancelButtonId, appBarId]);
-    Get.back();
+    if (Get.isDialogOpen ?? false) Get.back();
   }
 
   void handleToggleDeleteSource(bool? value) {
@@ -190,17 +196,10 @@ class MergeMangasPageController
   Widget _buildMergeProgressDialog() {
     return GetBuilder<MergeMangasPageController>(
       id: mergeProgressId,
-      builder: (_) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-          title: const Text(AppStrings.merging),
-          content: ProgressView(
-            current: state.mergeProgress,
-            total: state.mergeTotal,
-            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
-          ),
-        );
-      },
+      builder: (_) => MergeProgressDialog(
+        current: state.mergeProgress,
+        total: state.mergeTotal,
+      ),
     );
   }
 }

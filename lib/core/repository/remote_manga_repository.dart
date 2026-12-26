@@ -15,6 +15,7 @@ import 'package:manga_reader/service/lan_client_service.dart';
 /// unchanged after switching the repository instance.
 class RemoteMangaRepository implements MangaRepository {
   final LanClientService _client;
+  Future<void> _pendingProgress = Future.value();
 
   RemoteMangaRepository(this._client);
 
@@ -41,6 +42,8 @@ class RemoteMangaRepository implements MangaRepository {
   @override
   Future<Result<List<Manga>>> loadMangasInDir(Directory dir) async =>
       _guard(() async {
+        // Returning to the shelf can happen before the final PUT completes.
+        await _pendingProgress;
         final result = await _client.fetchMangas(dir.path);
         return result.mangas;
       }, AppStrings.loadRemoteMangasFailed);
@@ -73,7 +76,8 @@ class RemoteMangaRepository implements MangaRepository {
   Future<List<LocalImage>> getMangaImagesAsync(Manga manga) async {
     // Try to fetch actual page count from server, fall back to manga.pageCount
     try {
-      await _client.fetchPageCount(manga.id.value);
+      final count = await _client.fetchPageCount(manga.id.value);
+      if (count > 0) return getMangaImages(manga.copyWith(pageCount: count));
     } catch (_) {
       // Use manga.pageCount from metadata
     }
@@ -95,7 +99,12 @@ class RemoteMangaRepository implements MangaRepository {
       }, AppStrings.refreshRemoteFailed);
 
   @override
-  Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) async {
+  Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) {
+    _pendingProgress = _pendingProgress.then((_) => _saveProgress(id, lastReadPage));
+    return _pendingProgress;
+  }
+
+  Future<void> _saveProgress(MangaId id, int lastReadPage) async {
     try {
       await _client.updateProgress(id.value, lastReadPage);
     } catch (e) {
@@ -135,6 +144,7 @@ class RemoteMangaRepository implements MangaRepository {
     List<Manga> mangas,
     Directory output, {
     int imageNameStartFrom = 0,
+    bool outputAsZip = false,
     void Function(int current, int total)? onProgress,
   }) async =>
       _unsupported(AppStrings.mergeManga);
@@ -144,7 +154,10 @@ class RemoteMangaRepository implements MangaRepository {
       _unsupported(AppStrings.deleteManga);
 
   @override
-  Future<Result<void>> deleteMangas(List<Manga> mangas) async =>
+  Future<Result<void>> deleteMangas(
+    List<Manga> mangas, {
+    bool showToast = true,
+  }) async =>
       _unsupported(AppStrings.batchDeleteManga);
 
   @override
