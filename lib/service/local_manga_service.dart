@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart' as a;
 import 'package:drift/drift.dart' show Value;
@@ -8,9 +9,13 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:xml/xml.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get_rx/get_rx.dart';
+import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/database/dao/manga_dao.dart';
 import 'package:manga_reader/database/database.dart';
+import 'package:manga_reader/service/metadata_sync_service.dart';
+import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/models/local_image.dart';
+import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
 import 'package:manga_reader/service/path_service.dart';
 import 'package:manga_reader/settings/path_setting.dart';
@@ -22,6 +27,7 @@ import 'package:manga_reader/core/utils/zip_reader.dart';
 import 'package:path/path.dart';
 
 import '../models/manga.dart';
+import '../models/manga_deletion.dart';
 import '../models/manga_id.dart';
 import '../core/utils/log_util.dart';
 
@@ -32,6 +38,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
   List<ServiceLifeCircleBean> get initDependencies => [
         pathService,
         pathSetting,
+        metadataSetting,
       ];
 
   final Map<String, List<Manga>> settingPath2Mangas = {};
@@ -68,13 +75,18 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     final ids = entities.map((e) => MangaId.fromPath(e.path).value).toList();
     final dbRecords = await MangaDao.getMangasByIds(ids);
     final recordMap = {for (final r in dbRecords) r.id: r};
+    final newIds = ids.where((id) => !recordMap.containsKey(id)).toSet();
 
     final poolSize = concurrency > 0 ? concurrency : entities.length;
     final mangas = <Manga>[];
     for (var i = 0; i < entities.length; i += poolSize) {
       final batch = entities.skip(i).take(poolSize).toList();
       final results = await Future.wait(batch.map((e) =>
-        loadManga(Directory(e.path), dbRecord: recordMap[MangaId.fromPath(e.path).value]),
+        loadManga(
+          Directory(e.path),
+          dbRecord: recordMap[MangaId.fromPath(e.path).value],
+          attachMetadata: false,
+        ),
       ));
       for (final m in results) {
         if (m != null) mangas.add(m);
@@ -84,11 +96,15 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       }
     }
 
-    mangas.sort((a, b) => FileUtil.naturalCompare(a.title, b.title));
+    final attached = await metadataSyncService.attachAndRecognizeNew(
+      mangas,
+      newIds: newIds,
+    );
+    attached.sort((a, b) => FileUtil.naturalCompare(a.title, b.title));
     if (pathSetting.paths.contains(dir.path)) {
-      (settingPath2Mangas[dir.path] ??= []).assignAll(mangas);
+      (settingPath2Mangas[dir.path] ??= []).assignAll(attached);
     }
-    return mangas;
+    return attached;
   }
 
   Future<List<Manga>> getMangasInDir(Directory dir) async {
@@ -102,18 +118,75 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     await loadMangasInDir(dir, concurrency: 3);
   }
 
-  Future<Manga?> loadManga(Directory dirOfManga, {MangaData? dbRecord}) async {
+  Future<Manga?> loadManga(
+    Directory dirOfManga, {
+    MangaData? dbRecord,
+    bool attachMetadata = true,
+  }) async {
+    final Manga? manga;
     if (dirOfManga.path.endsWith('.epub')) {
-      return _loadEpubManga(File(dirOfManga.path), dbRecord: dbRecord);
+      manga = await _loadEpubManga(File(dirOfManga.path), dbRecord: dbRecord);
+    } else if (isZipFile(dirOfManga.path)) {
+      manga = await _loadZipManga(File(dirOfManga.path), dbRecord: dbRecord);
+    } else {
+      manga = await _loadFolderManga(dirOfManga, dbRecord: dbRecord);
     }
-    if (isZipFile(dirOfManga.path)) {
-      return _loadZipManga(File(dirOfManga.path), dbRecord: dbRecord);
+    if (manga == null || !attachMetadata) return manga;
+    if (dbRecord == null) {
+      final existing = await MangaDao.getManga(manga.id.value);
+      if (existing != null &&
+          existing.recognitionVersion == 0 &&
+          _autoRecognizeEnabled()) {
+        await metadataSyncService.recognizeIds(
+          [manga.id.value],
+          fillBlanksOnly: true,
+        );
+      }
     }
-    return _loadFolderManga(dirOfManga, dbRecord: dbRecord);
+    final attached = await metadataRepo.attachMetadata([manga]);
+    if (attached is Ok<List<Manga>>) return attached.value.first;
+    throw Exception(attached.errMessage ?? AppStrings.attachMetadataFailed);
+  }
+
+  bool _autoRecognizeEnabled() {
+    try {
+      return metadataSetting.autoRecognizeNew.value;
+    } catch (_) {
+      return false;
+    }
   }
 
   bool isZipFile(String path) =>
       path.endsWith('.zip') || path.endsWith('.cbz') || path.endsWith('.epub');
+
+  Directory _archiveCacheDir(String archivePath) => Directory(
+        join(
+          Directory.systemTemp.path,
+          'manga_reader',
+          MangaId.fromPath(archivePath).value,
+        ),
+      );
+
+  // Each snapshot has its own directory. A late writer for an old archive
+  // cannot mark its pages as belonging to the replacement.
+  Directory _snapshotDir(File file, String key) =>
+      Directory(join(_archiveCacheDir(file.path).path, key));
+
+  Future<void> clearArchiveCache(String path) async {
+    final cacheDir = _archiveCacheDir(path);
+    if (!await cacheDir.exists()) return;
+    try {
+      await cacheDir.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  void clearArchiveCacheSync(String path) {
+    final cacheDir = _archiveCacheDir(path);
+    if (!cacheDir.existsSync()) return;
+    try {
+      cacheDir.deleteSync(recursive: true);
+    } catch (_) {}
+  }
 
   Future<Manga?> _loadFolderManga(Directory dirOfManga, {MangaData? dbRecord}) async {
     try {
@@ -154,6 +227,24 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     }
   }
 
+  Future<String> _cacheCover(File archive, ZipReader reader, ZipEntryMeta entry) async {
+    final cover = _cachedImage(
+      _snapshotDir(archive, reader.cacheKey),
+      entry.name,
+      epub: archive.path.endsWith('.epub'),
+    );
+    if (!await cover.exists()) {
+      final bytes = reader.readEntryContent(entry);
+      // An in-place rewrite can change the open file after reading its directory.
+      if (bytes.length != entry.uncompressedSize || a.getCrc32(bytes) != entry.crc32) {
+        throw const FormatException('ZIP cover does not match its directory entry');
+      }
+      await cover.parent.create(recursive: true);
+      await cover.writeAsBytes(bytes);
+    }
+    return cover.path;
+  }
+
   Future<Manga?> _loadZipManga(File zipFile, {MangaData? dbRecord}) async {
     try {
       final mangaId = MangaId.fromPath(zipFile.path);
@@ -171,19 +262,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         if (imageEntries.isEmpty) return null;
         pageCount = imageEntries.length;
 
-        final cacheDir = Directory(
-          join(Directory.systemTemp.path, 'manga_reader', mangaId.value),
-        );
-        if (!await cacheDir.exists()) {
-          await cacheDir.create(recursive: true);
-        }
-
-        final coverFile = _cachedZipImage(cacheDir, imageEntries.first.name);
-        coverPath = coverFile.path;
-        if (!await coverFile.exists()) {
-          await coverFile.parent.create(recursive: true);
-          await coverFile.writeAsBytes(reader.readEntryContent(imageEntries.first));
-        }
+        coverPath = await _cacheCover(zipFile, reader, imageEntries.first);
       } finally {
         reader.close();
       }
@@ -223,19 +302,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         if (imageEntries.isEmpty) return null;
         pageCount = imageEntries.length;
 
-        final cacheDir = Directory(
-          join(Directory.systemTemp.path, 'manga_reader', mangaId.value),
-        );
-        if (!await cacheDir.exists()) {
-          await cacheDir.create(recursive: true);
-        }
-
-        final coverName = imageEntries.first.name.replaceAll('/', '_');
-        final coverFile = File(join(cacheDir.path, coverName));
-        coverPath = coverFile.path;
-        if (!await coverFile.exists()) {
-          await coverFile.writeAsBytes(reader.readEntryContent(imageEntries.first));
-        }
+        coverPath = await _cacheCover(epubFile, reader, imageEntries.first);
       } finally {
         reader.close();
       }
@@ -482,20 +549,34 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         final zipManga = await _loadZipManga(zipFile);
         if (zipManga == null || zipManga.pageCount != files.length) continue;
         final page = manga.lastReadPage.clamp(0, files.length - 1);
+        final migrated =
+            await metadataRepo.migrateMetadata(manga.id.value, zipManga.id.value);
+        if (migrated is Err<void>) {
+          await deleteManga(zipManga, showToast: false);
+          throw Exception(migrated.message);
+        }
         await MangaDao.updateManga(MangaCompanion(
           id: Value(zipManga.id.value),
           lastReadPage: Value(page),
           lastReadTime: Value(manga.lastReadTime),
           groupName: Value(manga.groupName),
         ));
-        for (final file in files) {
-          await file.delete();
+        await _deleteWithMetadata(manga, () async {
+          for (final file in files) {
+            await file.delete();
+          }
+          await dir.delete();
+        });
+        final attached = await metadataRepo.attachMetadata([zipManga]);
+        if (attached is! Ok<List<Manga>>) {
+          throw Exception(
+            attached.errMessage ?? AppStrings.attachMetadataFailed,
+          );
         }
-        await dir.delete();
-        await MangaDao.deleteManga(manga.id.value);
+        final attachedZip = attached.value.first;
         final cached = settingPath2Mangas[dir.parent.path];
         cached?.removeWhere((m) => m.id == manga.id || m.id == zipManga.id);
-        cached?.add(zipManga.copyWith(
+        cached?.add(attachedZip.copyWith(
           lastReadPage: page,
           lastReadTime: manga.lastReadTime,
           groupName: manga.groupName,
@@ -511,11 +592,12 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
   }
 
   List<LocalImage> getMangaImages(Manga manga) {
-    if (manga.path.endsWith('.epub')) {
-      return _getEpubImages(File(manga.path));
-    }
     if (isZipFile(manga.path)) {
-      return _getZipMangaImagesSync(File(manga.path));
+      final file = File(manga.path);
+      final pages = _archivePages(file, file.readAsBytesSync());
+      return [
+        for (final page in pages) _extractPageSync(page.file, page.entry),
+      ];
     }
     final imageFiles = Directory(manga.path)
         .listSync()
@@ -526,59 +608,52 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     return imageFiles.map((f) => LocalImage(path: f.path)).toList();
   }
 
-  List<LocalImage> _getEpubImages(File epubFile) {
-    final mangaId = MangaId.fromPath(epubFile.path);
-    final cacheDir = Directory(
-      join(Directory.systemTemp.path, 'manga_reader', mangaId.value),
-    );
-    cacheDir.createSync(recursive: true);
-    final bytes = epubFile.readAsBytesSync();
-    final archive = a.ZipDecoder().decodeBytes(bytes);
-    final entries = _parseEpubImages(archive);
-    return entries.map((e) {
-      final name = e.name.replaceAll('/', '_');
-      final outFile = File(join(cacheDir.path, name));
-      if (!outFile.existsSync()) outFile.writeAsBytesSync(e.content as List<int>);
-      return LocalImage(path: outFile.path);
-    }).toList();
-  }
-
-  File _cachedZipImage(Directory cacheDir, String name) {
-    final path = normalize(join(cacheDir.path, name.replaceAll('\\', '/')));
+  File _cachedImage(Directory cacheDir, String name, {required bool epub}) {
+    final normalized = name.replaceAll('\\', '/');
+    final path = normalize(join(cacheDir.path, epub ? normalized.replaceAll('/', '_') : normalized));
     if (!isWithin(cacheDir.path, path)) {
       throw const FormatException('Invalid ZIP image path');
     }
     return File(path);
   }
 
-  List<LocalImage> _getZipMangaImagesSync(File zipFile) {
-    final bytes = zipFile.readAsBytesSync();
+  Iterable<({File file, a.ArchiveFile entry})> _archivePages(
+    File file,
+    Uint8List bytes,
+  ) sync* {
+    final cacheDir = _snapshotDir(file, ZipReader.cacheKeyForBytes(bytes));
     final archive = a.ZipDecoder().decodeBytes(bytes);
-    final entries = archive.files
-        .where((f) => _isImageName(f.name))
-        .toList()
-      ..sort((a, b) => FileUtil.naturalCompare(a.name, b.name));
+    final epub = file.path.endsWith('.epub');
+    final entries = epub
+        ? _parseEpubImages(archive)
+        : (archive.files.where((f) => _isImageName(f.name)).toList()
+          ..sort((a, b) => FileUtil.naturalCompare(a.name, b.name)));
+    for (final entry in entries) {
+      yield (file: _cachedImage(cacheDir, entry.name, epub: epub), entry: entry);
+    }
+  }
 
-    final cacheDir = Directory(
-      join(Directory.systemTemp.path, 'manga_reader', MangaId.fromPath(zipFile.path).value),
-    );
-    if (!cacheDir.existsSync()) cacheDir.createSync(recursive: true);
-    return entries.map((e) {
-      final outFile = _cachedZipImage(cacheDir, e.name);
-      if (!outFile.existsSync()) {
-        outFile.parent.createSync(recursive: true);
-        outFile.writeAsBytesSync(e.content as List<int>);
-      }
-      return LocalImage(path: outFile.path);
-    }).toList();
+  LocalImage _extractPageSync(File file, a.ArchiveFile entry) {
+    if (!file.existsSync()) {
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(entry.content);
+    }
+    return LocalImage(path: file.path, archiveEntryName: entry.name);
   }
 
   Future<List<LocalImage>> getMangaImagesAsync(Manga manga) async {
-    if (manga.path.endsWith('.epub')) {
-      return _getEpubImagesAsync(File(manga.path));
-    }
     if (isZipFile(manga.path)) {
-      return _getZipMangaImagesAsync(File(manga.path));
+      final file = File(manga.path);
+      final pages = _archivePages(file, await file.readAsBytes());
+      final images = <LocalImage>[];
+      for (final page in pages) {
+        if (!await page.file.exists()) {
+          await page.file.parent.create(recursive: true);
+          await page.file.writeAsBytes(page.entry.content);
+        }
+        images.add(LocalImage(path: page.file.path, archiveEntryName: page.entry.name));
+      }
+      return images;
     }
     final imageFiles = (await Directory(manga.path).list().toList())
         .whereType<File>()
@@ -588,47 +663,42 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     return imageFiles.map((f) => LocalImage(path: f.path)).toList();
   }
 
-  Future<List<LocalImage>> _getZipMangaImagesAsync(File zipFile) async {
-    final bytes = await zipFile.readAsBytes();
-    final archive = a.ZipDecoder().decodeBytes(bytes);
-    final entries = archive.files
-        .where((f) => _isImageName(f.name))
-        .toList()
-      ..sort((a, b) => FileUtil.naturalCompare(a.name, b.name));
-
-    final cacheDir = Directory(
-      join(Directory.systemTemp.path, 'manga_reader', MangaId.fromPath(zipFile.path).value),
-    );
-    if (!await cacheDir.exists()) await cacheDir.create(recursive: true);
-    final result = <LocalImage>[];
-    for (final e in entries) {
-      final outFile = _cachedZipImage(cacheDir, e.name);
-      if (!await outFile.exists()) {
-        await outFile.parent.create(recursive: true);
-        await outFile.writeAsBytes(e.content as List<int>);
-      }
-      result.add(LocalImage(path: outFile.path));
+  Future<String> _realPath(String path) async {
+    var current = normalize(absolute(path));
+    final tail = <String>[];
+    while (FileSystemEntity.typeSync(current, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      final parent = dirname(current);
+      if (parent == current) break;
+      tail.add(basename(current));
+      current = parent;
     }
-    return result;
+    try {
+      current = normalize(await File(current).resolveSymbolicLinks());
+    } catch (_) {}
+    for (final part in tail.reversed) {
+      current = normalize(join(current, part));
+    }
+    return current;
   }
 
-  Future<List<LocalImage>> _getEpubImagesAsync(File epubFile) async {
-    final mangaId = MangaId.fromPath(epubFile.path);
-    final cacheDir = Directory(
-      join(Directory.systemTemp.path, 'manga_reader', mangaId.value),
-    );
-    if (!await cacheDir.exists()) await cacheDir.create(recursive: true);
-    final bytes = await epubFile.readAsBytes();
-    final archive = a.ZipDecoder().decodeBytes(bytes);
-    final entries = _parseEpubImages(archive);
-    final result = <LocalImage>[];
-    for (final e in entries) {
-      final name = e.name.replaceAll('/', '_');
-      final outFile = File(join(cacheDir.path, name));
-      if (!await outFile.exists()) await outFile.writeAsBytes(e.content as List<int>);
-      result.add(LocalImage(path: outFile.path));
+  Future<bool> _mergeOutputConflicts(
+    List<Manga> mangas,
+    Directory output, {
+    required bool outputAsZip,
+  }) async {
+    final outputPath = await _realPath(output.path);
+    final zipPath = await _realPath('${output.path}.zip');
+    for (final manga in mangas) {
+      final source = await _realPath(manga.path);
+      if (equals(outputPath, source) || isWithin(source, outputPath)) {
+        return true;
+      }
+      if (outputAsZip && (equals(zipPath, source) || isWithin(source, zipPath))) {
+        return true;
+      }
     }
-    return result;
+    return false;
   }
 
   Future<Manga?> mergeMangas(
@@ -644,6 +714,9 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     if (await output.exists() && !await output.list().isEmpty) {
       throw Exception(AppStrings.outputDirNotEmpty);
     }
+    if (await _mergeOutputConflicts(mangas, output, outputAsZip: outputAsZip)) {
+      throw Exception(AppStrings.mergeOutputInsideSource);
+    }
     output = await output.create(recursive: true);
 
     final totalCount = mangas.fold(0, (sum, m) => sum + m.pageCount);
@@ -651,6 +724,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
 
     onProgress?.call(0, totalCount);
 
+    var createdZip = false;
     try {
       for (final manga in mangas) {
         final imageFiles = await getMangaImagesAsync(manga);
@@ -668,11 +742,16 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
         final files = output.listSync().whereType<File>().where((f) => f.isImageExtension).toList()
           ..sort(FileUtil.naturalCompareFileOrDir);
         final zipFile = await _packImages(output, files);
+        createdZip = true;
         await output.delete(recursive: true);
-        return _loadZipManga(zipFile);
+        final loaded = await _loadZipManga(zipFile);
+        if (loaded == null) throw Exception(AppStrings.mergeFailedEmptyOutput);
+        return loaded;
       }
 
-      return loadManga(output);
+      final loaded = await loadManga(output, attachMetadata: false);
+      if (loaded == null) throw Exception(AppStrings.mergeFailedEmptyOutput);
+      return loaded;
     } catch (_) {
       // Don't leave a half-written output directory behind on failure.
       if (output.existsSync()) {
@@ -680,42 +759,66 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
           await output.delete(recursive: true);
         } catch (_) {}
       }
+      if (createdZip) {
+        final zipFile = File('${output.path}.zip');
+        await clearArchiveCache(zipFile.path);
+        if (zipFile.existsSync()) {
+          try {
+            await zipFile.delete();
+          } catch (_) {}
+        }
+      }
       rethrow;
     }
   }
 
+  Future<void> _deleteWithMetadata(
+    Manga manga,
+    Future<void> Function() removeFiles,
+  ) async {
+    // Check both database operations before touching the source. A filesystem
+    // error must also roll back the row and its author/tag links.
+    await appDb.transaction(() async {
+      final id = manga.id.value;
+      final cleanup = await metadataRepo.deleteMetadata(id);
+      if (cleanup is Err<void>) throw StateError(cleanup.message);
+      if (await MangaDao.deleteManga(id) != 1) {
+        throw StateError(AppStrings.deleteMangaFail(manga.title));
+      }
+      await removeFiles();
+    });
+    await clearArchiveCache(manga.path);
+  }
+
   Future<void> deleteManga(Manga manga, {bool showToast = true}) async {
-    try {
+    await _deleteWithMetadata(manga, () async {
       final path = manga.path;
-      // Folder mangas are directories; ZIP/CBZ/EPUB mangas are single files.
-      // Delete the filesystem entry first, then the DB row, so a failed file
-      // delete keeps the row (and reading progress) intact.
-      switch (FileSystemEntity.typeSync(path)) {
+      switch (await FileSystemEntity.type(path)) {
         case FileSystemEntityType.directory:
           await Directory(path).delete(recursive: true);
         case FileSystemEntityType.file:
           await File(path).delete();
+        case FileSystemEntityType.notFound:
+          break;
         default:
-          break; // notFound/link/etc — treat as already gone
+          throw FileSystemException('Unsupported manga file type', path);
       }
-      final deleted = await MangaDao.deleteManga(manga.id.value);
-      if (deleted != 1) {
-        if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteMangaFail(manga.title));
-        return;
-      }
-      if (showToast) {
-        Fluttertoast.showToast(msg: AppStrings.mangaDeleted(manga.title));
-      }
-    } catch (e) {
-      LogUtil.e(AppStrings.deleteMangaFail(manga.title), error: e);
-      if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteMangaFail(manga.title));
-    }
+    });
+    if (showToast) Fluttertoast.showToast(msg: AppStrings.mangaDeleted(manga.title));
   }
 
   Future<void> deleteMangas(List<Manga> mangas, {bool showToast = true}) async {
-    await Future.wait(
-      mangas.map((m) => deleteManga(m, showToast: false)),
-    );
+    final deleted = <MangaId>{};
+    final failures = <MangaId, Object>{};
+    for (final manga in mangas) {
+      try {
+        await deleteManga(manga, showToast: false);
+        deleted.add(manga.id);
+      } catch (error) {
+        failures[manga.id] = error;
+      }
+    }
+    if (failures.isNotEmpty) throw BatchDeleteFailure(deleted, failures);
     if (showToast) Fluttertoast.showToast(msg: AppStrings.deleteSuccess);
   }
 
@@ -753,15 +856,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
       final newBytes = a.ZipEncoder().encode(archive);
       await zipFile.writeAsBytes(newBytes);
 
-      // Clear temp cache so it regenerates with updated entries
-      final cacheDir = Directory(
-        join(
-          Directory.systemTemp.path,
-          'manga_reader',
-          MangaId.fromPath(zipFile.path).value,
-        ),
-      );
-      if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);
+      clearArchiveCacheSync(zipFile.path);
 
       Fluttertoast.showToast(msg: AppStrings.deleteSuccess);
     } catch (e) {

@@ -7,6 +7,12 @@ import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
+import 'package:manga_reader/core/constants/author_rule_defaults.dart';
+import 'package:manga_reader/database/dao/author_rule_dao.dart';
+import 'package:manga_reader/models/author_rule.dart';
+import 'package:manga_reader/models/manga_author.dart';
+import 'package:manga_reader/models/manga_metadata.dart';
+import 'package:manga_reader/service/author_recognition_service.dart';
 import 'package:manga_reader/service/lan_client_service.dart';
 
 /// Repository implementation that fetches manga data from a remote LAN server.
@@ -45,20 +51,23 @@ class RemoteMangaRepository implements MangaRepository {
         // Returning to the shelf can happen before the final PUT completes.
         await _pendingProgress;
         final result = await _client.fetchMangas(dir.path);
-        return result.mangas;
+        return _attachRemoteRecognition(result.mangas);
       }, AppStrings.loadRemoteMangasFailed);
 
   @override
   Future<Result<Manga>> loadManga(Directory dirOfManga) async =>
-      _guard(() => _client.fetchMangaDetail(
-          MangaId.fromPath(dirOfManga.path).value), AppStrings.loadRemoteMangasFailed);
+      _guard(() async {
+        final manga = await _client.fetchMangaDetail(
+            MangaId.fromPath(dirOfManga.path).value);
+        return (await _attachRemoteRecognition([manga])).first;
+      }, AppStrings.loadRemoteMangasFailed);
 
   @override
   Future<Result<Manga?>> tryLoadManga(Directory dirOfManga) async {
     try {
       final manga = await _client.fetchMangaDetail(
           MangaId.fromPath(dirOfManga.path).value);
-      return Ok(manga);
+      return Ok((await _attachRemoteRecognition([manga])).first);
     } catch (e) {
       return const Ok(null);
     }
@@ -193,4 +202,63 @@ class RemoteMangaRepository implements MangaRepository {
     String? path,
   ) async =>
       _unsupported(AppStrings.resetGroup);
+
+  Future<List<Manga>> _attachRemoteRecognition(List<Manga> mangas) async {
+    final rules = await _loadRules();
+    final results = await authorRecognitionService.matchAll(
+      [for (final m in mangas) m.title],
+      rules,
+    );
+    return [
+      for (var i = 0; i < mangas.length; i++)
+        mangas[i].copyWith(
+          metadata: MangaMetadata(
+            author: results[i].matched
+                ? MangaAuthor(id: -1, name: results[i].author!)
+                : null,
+            circle: results[i].circle,
+            parsedTitle: results[i].title,
+            matchedRuleId: results[i].ruleId,
+            matchedRuleName: results[i].ruleName,
+          ),
+        ),
+    ];
+  }
+
+  Future<List<AuthorRule>> _loadRules() async {
+    try {
+      final rows = await AuthorRuleDao.getAll();
+      if (rows.isNotEmpty) {
+        return [
+          for (final row in rows)
+            AuthorRule(
+              id: row.id,
+              name: row.name,
+              pattern: row.pattern,
+              priority: row.priority,
+              enabled: row.enabled,
+              isBuiltIn: row.isBuiltIn,
+            ),
+        ];
+      }
+    } catch (_) {}
+    return const [
+      AuthorRule(
+        id: 1,
+        name: AuthorRuleDefaults.circleAuthorName,
+        pattern: AuthorRuleDefaults.circleAuthorPattern,
+        priority: 1,
+        enabled: true,
+        isBuiltIn: true,
+      ),
+      AuthorRule(
+        id: 2,
+        name: AuthorRuleDefaults.authorName,
+        pattern: AuthorRuleDefaults.authorPattern,
+        priority: 2,
+        enabled: true,
+        isBuiltIn: true,
+      ),
+    ];
+  }
 }

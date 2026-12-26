@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/models/manga.dart';
+import 'package:manga_reader/models/manga_deletion.dart';
+import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout_controller.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/path_setting.dart';
@@ -134,7 +137,7 @@ class MergeMangasPageController
 
     final mangas = state.selectedMangas;
     try {
-      final outputManga = await localMangaService.mergeMangas(
+      final result = await Get.find<MangaRepository>().mergeMangas(
         mangas,
         Directory(outputPath),
         outputAsZip: state.outputAsZip,
@@ -144,8 +147,13 @@ class MergeMangasPageController
           update([mergeProgressId]);
         },
       );
-      Fluttertoast.showToast(msg: AppStrings.mergeSuccess);
-      await _onMergeCompleted(mangas, outputManga);
+      if (result is Err<Manga>) {
+        LogUtil.e(AppStrings.mergeFailed, error: result.error);
+        Fluttertoast.showToast(msg: result.message);
+        await _onMergeCompleted(mangas, null);
+        return;
+      }
+      await _onMergeCompleted(mangas, result.okValue);
     } catch (e) {
       LogUtil.e(AppStrings.mergeFailed, error: e);
       Fluttertoast.showToast(msg: AppStrings.mergeFailed);
@@ -158,16 +166,21 @@ class MergeMangasPageController
     Manga? outputManga,
   ) async {
     if (outputManga != null) {
+      var message = AppStrings.mergeSuccess;
       if (state.deleteSourceMangas) {
         // Await so source deletion (files + DB rows) finishes before the
         // dialog closes; otherwise a killed process could leave sources behind.
-        await localMangaService.deleteMangas(selectedMangas, showToast: false);
-        if (pathSetting.paths.contains(state.selectedDir?.path)) {
-          localMangaService.settingPath2Mangas[state.selectedDir?.path]
-              ?.removeWhere((m) => selectedMangas.contains(m));
-        }
-        state.mangas.removeWhere((m) => selectedMangas.contains(m));
+        final deleted = await Get.find<MangaRepository>().deleteMangas(
+          selectedMangas,
+          showToast: false,
+        );
+        final deletedIds = deleted.deletedIds(selectedMangas);
+        if (deleted is Err) message = AppStrings.mergeSourceDeleteFailed;
+        localMangaService.settingPath2Mangas[state.selectedDir?.path]
+            ?.removeWhere((m) => deletedIds.contains(m.id));
+        state.mangas.removeWhere((m) => deletedIds.contains(m.id));
       }
+      Fluttertoast.showToast(msg: message);
       if (pathSetting.paths.contains(state.outputDir?.path)) {
         localMangaService.settingPath2Mangas[state.outputDir?.path]
           ?..add(outputManga)

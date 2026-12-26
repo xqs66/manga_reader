@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'manga_list_layout_state.dart';
 
@@ -19,8 +20,9 @@ abstract class MangaListLayoutController<S extends MangaListLayoutState>
       state.searchTextController.clear();
       state.searchedMangas.clear();
     } else {
-      state.searchedMangas.assignAll(state.mangas);
+      state.searchedMangas.assignAll(searchSource);
     }
+    onVisibleMangasChanged();
     update([appBarId, bodyId]);
   }
 
@@ -42,15 +44,20 @@ abstract class MangaListLayoutController<S extends MangaListLayoutState>
     _applySearchFilter();
   }
 
+  void onVisibleMangasChanged() {}
+
+  List<Manga> get searchSource => state.mangas;
+
   void _applySearchFilter() {
-    final kw = state.searchTextController.text.trim().toLowerCase();
+    final kw = state.searchTextController.text.trim();
     if (kw.isEmpty) {
-      state.searchedMangas.assignAll(state.mangas);
+      state.searchedMangas.assignAll(searchSource);
     } else {
       state.searchedMangas.assignAll(
-        state.mangas.where((m) => m.title.toLowerCase().contains(kw)).toList(),
+        searchSource.where((m) => m.matchesKeyword(kw)).toList(),
       );
     }
+    onVisibleMangasChanged();
   }
 
   void toggleLayoutMode() {

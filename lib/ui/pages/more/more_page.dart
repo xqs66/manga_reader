@@ -33,6 +33,13 @@ class MorePage extends ListPage {
             onTap: () => Get.toNamed(Routes.morePaths),
           ),
           tile(
+            icon: AppIcons.pencil,
+            title: AppStrings.authorRecognition,
+            subtitle: AppStrings.recognitionRulesHint,
+            color: Colors.teal,
+            onTap: () => Get.toNamed(Routes.authorRecognition),
+          ),
+          tile(
             icon: AppIcons.grid,
             title: AppStrings.groupManage,
             subtitle: AppStrings.groupManageSubtitle,

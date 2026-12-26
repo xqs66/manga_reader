@@ -16,6 +16,9 @@ import 'package:manga_reader/service/storage_service.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/core/repository/manga_repository_impl.dart';
+import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
+import 'package:manga_reader/service/metadata_sync_service.dart';
+import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/ui/pages/home/home_page.dart';
 import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/settings/path_setting.dart';
@@ -26,9 +29,12 @@ List<ServiceLifeCircleBean> serviceBeans = [
   pathSetting,
   pathService,
   storageService,
+  metadataSetting,
   localMangaService,
   readSetting,
   mangaRepo,
+  metadataRepo,
+  metadataSyncService,
 ];
 
 void main() {

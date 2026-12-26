@@ -10,6 +10,10 @@ import 'package:manga_reader/ui/pages/more/history/reading_history_page.dart';
 import 'package:manga_reader/ui/pages/more/manage/group_manage_page.dart';
 import 'package:manga_reader/ui/pages/more/stats/reading_stats_page.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page.dart';
+import 'package:manga_reader/ui/pages/metadata/authors_page.dart';
+import 'package:manga_reader/ui/pages/metadata/category_works_page.dart';
+import 'package:manga_reader/ui/pages/metadata/tags_page.dart';
+import 'package:manga_reader/ui/pages/more/manage/author_recognition_page.dart';
 import 'package:manga_reader/ui/pages/more/manage/path_manage_page.dart';
 import 'package:manga_reader/ui/pages/more/settings/read/read_settings_page.dart';
 import 'package:manga_reader/ui/pages/more/settings/settings_page.dart';
@@ -29,6 +33,10 @@ class Routes {
   static const String lanServer = '/lan/server';
   static const String lanDiscovery = '/lan/discovery';
   static const String lanServerPaths = '/lan/serverPaths';
+  static const String authors = '/metadata/authors';
+  static const String tags = '/metadata/tags';
+  static const String categoryWorks = '/metadata/categoryWorks';
+  static const String authorRecognition = '/more/authorRecognition';
 
   static final pages = [
     GetPage(name: root, page: () => HomePage()),
@@ -45,5 +53,9 @@ class Routes {
     GetPage(name: lanServer, page: () => const LanServerPage()),
     GetPage(name: lanDiscovery, page: () => const LanDiscoveryPage()),
     GetPage(name: lanServerPaths, page: () => const ServerPathsPage()),
+    GetPage(name: authors, page: () => const AuthorsPage()),
+    GetPage(name: tags, page: () => const TagsPage()),
+    GetPage(name: categoryWorks, page: () => CategoryWorksPage()),
+    GetPage(name: authorRecognition, page: () => const AuthorRecognitionPage()),
   ];
 }

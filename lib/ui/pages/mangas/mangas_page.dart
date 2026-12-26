@@ -13,6 +13,9 @@ import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/models/discovered_server.dart';
 import 'package:manga_reader/models/manga.dart';
+import 'package:manga_reader/models/category_works_args.dart';
+import 'package:manga_reader/routes/routes.dart';
+import 'package:manga_reader/ui/widgets/sheets/filter_sheet.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_view.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout.dart';
@@ -148,7 +151,8 @@ class MangasPage extends StatefulWidget
     if (state.isAtRoot) return _buildRootContent(context);
     return Column(
       children: [
-        _buildGroupChips(context),
+        _buildGroupBar(context),
+        _buildFilterChips(context),
         Expanded(
           child: controller.mangasForCurrentGrid.isEmpty
               ? _buildEmptyContent()
@@ -168,10 +172,11 @@ class MangasPage extends StatefulWidget
     return GetBuilder<MangasPageController>(
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
+        final current = _mangaById(manga);
         final selected =
-            state.isSelectMode && state.selectedMangaIds.contains(manga.id);
-        final order = selected ? state.selectionOrderOf(manga.id) : 0;
-        return _buildSelectableGridCard(manga, cardWidth, selected, order);
+            state.isSelectMode && state.selectedMangaIds.contains(current.id);
+        final order = selected ? state.selectionOrderOf(current.id) : 0;
+        return _buildSelectableGridCard(current, cardWidth, selected, order);
       },
     );
   }
@@ -182,12 +187,13 @@ class MangasPage extends StatefulWidget
     return GetBuilder<MangasPageController>(
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
+        final current = _mangaById(manga);
         final isSelected =
-            state.isSelectMode && state.selectedMangaIds.contains(manga.id);
-        final order = isSelected ? state.selectionOrderOf(manga.id) : 0;
+            state.isSelectMode && state.selectedMangaIds.contains(current.id);
+        final order = isSelected ? state.selectionOrderOf(current.id) : 0;
         final tile = SelectedItemDecoration(
           isSelected: isSelected,
-          child: _buildListTileCard(manga, index, buildCover: buildCover),
+          child: _buildListTileCard(current, index, buildCover: buildCover),
         );
         if (!state.isSelectMode) return tile;
         return Row(
@@ -266,6 +272,8 @@ class MangasPage extends StatefulWidget
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       children: [
         if (hasLocal) ...[
+          _buildSectionHeader(AppStrings.categoryBrowse),
+          _buildCategoryEntries(context),
           _buildSectionHeader(AppStrings.local),
           ...localPaths.map((path) => _buildLocalPathCard(context, path)),
         ],
@@ -462,14 +470,195 @@ class MangasPage extends StatefulWidget
 
   // ── Manga/group display ──
 
-  Widget _buildGroupChips(BuildContext context) {
+  Widget _buildCategoryEntries(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildCategoryCard(
+            context,
+            title: AppStrings.authors,
+            subtitle: AppStrings.authorCountLabel(state.authorCount),
+            onTap: () => Get.toNamed(Routes.authors),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildCategoryCard(
+            context,
+            title: AppStrings.tags,
+            subtitle: AppStrings.tagCountLabel(state.tagCount),
+            onTap: () => Get.toNamed(Routes.tags),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: .circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: .circular(12),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: UiConfig.mute, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupBar(BuildContext context) {
+    final singleLocalHome = controller.isShelfHome && !controller.showsSourcePicker;
+    return SizedBox(
+      height: 44,
+      child: Row(
+        crossAxisAlignment: .start,
+        children: [
+          if (singleLocalHome)
+            _buildGroupBarAction(
+              label: AppStrings.category,
+              padding: const .fromLTRB(8, 2, 4, 0),
+              onPressed: () => _showCategoryMenu(context),
+            ),
+          Expanded(child: _buildGroupChips(context, hasLeadingAction: singleLocalHome)),
+          if (!state.isRemotePath)
+            _buildGroupBarAction(
+              label: AppStrings.filter,
+              padding: const .fromLTRB(4, 2, 8, 0),
+              onPressed: () => FilterSheet.show(
+                mangas: state.mangas,
+                groupName: state.currentGridGroup,
+                initial: state.filter,
+                onApply: controller.applyFilter,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroupBarAction({
+    required String label,
+    required EdgeInsets padding,
+    required VoidCallback onPressed,
+  }) {
+    return Padding(
+      padding: padding,
+      child: SizedBox(
+        height: 28,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 28),
+            maximumSize: const Size(double.infinity, 28),
+            padding: const .symmetric(horizontal: 8),
+            tapTargetSize: .shrinkWrap,
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: .w700,
+              height: 1,
+              leadingDistribution: .even,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCategoryMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text(AppStrings.browseByAuthor),
+              trailing: const Text('›'),
+              onTap: () {
+                Get.back();
+                Get.toNamed(Routes.authors);
+              },
+            ),
+            ListTile(
+              title: const Text(AppStrings.browseByTag),
+              trailing: const Text('›'),
+              onTap: () {
+                Get.back();
+                Get.toNamed(Routes.tags);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChips(BuildContext context) {
+    if (state.filter.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (state.filter.unidentifiedAuthor)
+                  InputChip(
+                    label: const Text(AppStrings.unidentifiedAuthor),
+                    onDeleted: controller.removeAuthorFilter,
+                  ),
+                if (state.filter.authorId != null)
+                  InputChip(
+                    label: Text(controller.authorNameOf(state.filter.authorId!)),
+                    onDeleted: controller.removeAuthorFilter,
+                  ),
+                for (final tagId in state.filter.tagIds)
+                  InputChip(
+                    label: Text(controller.tagNameOf(tagId)),
+                    onDeleted: () => controller.removeTagFilter(tagId),
+                  ),
+              ],
+            ),
+          ),
+          TextButton(onPressed: controller.clearFilter, child: const Text(AppStrings.clear)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroupChips(BuildContext context, {required bool hasLeadingAction}) {
     final names = [AppStrings.allWorks, ...state.groups];
     final active = state.currentGridGroup ?? AppStrings.allWorks;
     return SizedBox(
       height: 44,
       child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+        scrollDirection: .horizontal,
+        padding: .fromLTRB(
+          hasLeadingAction ? 4 : 16,
+          2,
+          state.isRemotePath ? 16 : 4,
+          14,
+        ),
         itemCount: names.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
@@ -584,6 +773,13 @@ class MangasPage extends StatefulWidget
           );
   }
 
+  Manga _mangaById(Manga manga) {
+    for (final item in state.mangas) {
+      if (item.id == manga.id) return item;
+    }
+    return manga;
+  }
+
   // ── Card / tile builders ──
 
   Widget _buildListTileCard(Manga manga, int index, {bool buildCover = true}) {
@@ -591,6 +787,19 @@ class MangasPage extends StatefulWidget
       key: ValueKey(manga.id),
       buildCover: buildCover,
       manga: manga,
+      selecting: state.isSelectMode,
+      onAuthorTap: state.isRemotePath || manga.metadata?.author == null
+          ? null
+          : () => Get.toNamed(
+                Routes.categoryWorks,
+                arguments: CategoryWorksArgs(
+                  authorId: manga.metadata!.author!.id,
+                  title: manga.metadata!.author!.name,
+                ),
+              ),
+      onTagTap: state.isRemotePath
+          ? null
+          : (tag) => controller.filterByTag(tag),
       onTap: () => state.isSelectMode
           ? controller.handleSelectManga(manga)
           : controller.handleMangaCardTap(manga),
@@ -628,6 +837,16 @@ class MangasPage extends StatefulWidget
         MangaGridCard(
           manga: manga,
           width: cardWidth,
+          selecting: isSelect,
+          onAuthorTap: state.isRemotePath || manga.metadata?.author == null
+              ? null
+              : () => Get.toNamed(
+                    Routes.categoryWorks,
+                    arguments: CategoryWorksArgs(
+                      authorId: manga.metadata!.author!.id,
+                      title: manga.metadata!.author!.name,
+                    ),
+                  ),
           onTap: () => isSelect
               ? controller.handleSelectManga(manga)
               : controller.handleMangaCardTap(manga),
@@ -757,9 +976,7 @@ class MangasPage extends StatefulWidget
   }
 
   PreferredSizeWidget _buildSelectModeAppbar() {
-        final list = state.isSearchMode
-        ? state.searchedMangas
-        : controller.mangasForCurrentGrid;
+        final list = controller.visibleMangas;
     return SelectionAppBar(
       selectedCount: state.selectedMangaIds.length,
       onClear: controller.toggleSelectMode,
@@ -796,6 +1013,12 @@ class MangasPage extends StatefulWidget
                     }
                     Get.dialog(_buildMoveGroupDialog());
                   },
+                ),
+              if (!isRemote)
+                _buildBottomAction(
+                  icon: Icons.sell_outlined,
+                  label: AppStrings.tags,
+                  onPressed: controller.editSelectedTags,
                 ),
               if (!isRemote)
                 _buildBottomAction(

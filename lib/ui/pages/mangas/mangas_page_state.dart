@@ -1,5 +1,6 @@
 import 'package:manga_reader/core/enums/sort_mode.dart';
 import 'package:manga_reader/models/discovered_server.dart';
+import 'package:manga_reader/models/manga_filter.dart';
 import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout_state.dart';
 import 'package:manga_reader/models/manga.dart';
@@ -17,7 +18,8 @@ class MangasPageState extends MangaListLayoutState {
 
   bool isSelectMode = false;
 
-  bool get isSelectedAll => selectedMangaIds.length == mangas.length;
+  bool isSelectedAllOf(List<Manga> visible) =>
+      visible.isNotEmpty && selectedMangaIds.length == visible.length;
 
   /// Selected mangas in pick order (LinkedHashSet insertion order), so a merge
   /// numbers pages in the sequence the user selected them.
@@ -64,4 +66,9 @@ class MangasPageState extends MangaListLayoutState {
 
   /// The server currently being browsed (for disconnect on error).
   DiscoveredServer? currentServer;
+
+  MangaFilter filter = const MangaFilter();
+
+  int authorCount = 0;
+  int tagCount = 0;
 }

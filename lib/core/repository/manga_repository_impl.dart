@@ -5,7 +5,9 @@ import 'package:get/get.dart' hide Value;
 import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/database/dao/group_dao.dart';
+import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/database/dao/manga_dao.dart';
+import 'package:manga_reader/service/metadata_sync_service.dart';
 import 'package:manga_reader/database/database.dart';
 import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
@@ -94,7 +96,29 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
           onProgress: onProgress,
         );
         if (result == null) throw Exception(AppStrings.mergeFailedEmptyOutput);
-        return result;
+        try {
+          final inherited = await metadataRepo.inheritMergedTags(
+            targetId: result.id.value,
+            sourceIds: mangas.map((m) => m.id.value).toList(),
+          );
+          if (inherited is Err<void>) {
+            throw Exception(inherited.message);
+          }
+          await metadataSyncService.recognizeIds(
+            [result.id.value],
+            fillBlanksOnly: true,
+          );
+          final attached = await metadataRepo.attachMetadata([result]);
+          if (attached is! Ok<List<Manga>>) {
+            throw Exception(
+              attached.errMessage ?? AppStrings.attachMetadataFailed,
+            );
+          }
+          return attached.value.first;
+        } catch (_) {
+          await _service.deleteManga(result, showToast: false);
+          rethrow;
+        }
       }, AppStrings.mergeFailed);
 
   @override
@@ -169,7 +193,11 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
   Future<Result<List<Manga>>> getReadingHistory({int limit = 100}) =>
       _guard(() async {
         final records = await MangaDao.getRecentlyReadMangas(limit: limit);
-        return records.map(_toManga).toList();
+        final attached = await metadataRepo.attachMetadata(
+          records.map(_toManga).toList(),
+        );
+        if (attached is Ok<List<Manga>>) return attached.value;
+        throw Exception(attached.errMessage ?? AppStrings.attachMetadataFailed);
       }, AppStrings.loadHistoryFailed);
 
   @override

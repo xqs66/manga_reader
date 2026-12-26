@@ -36,4 +36,14 @@ class Manga extends Table {
   IntColumn get size => integer()();
 
   IntColumn get pageCount => integer()();
+
+  TextColumn get parsedTitle => text().nullable()();
+
+  TextColumn get circle => text().nullable()();
+
+  IntColumn get authorSource => integer().withDefault(const Constant(0))();
+
+  IntColumn get matchedRuleId => integer().nullable()();
+
+  IntColumn get recognitionVersion => integer().withDefault(const Constant(0))();
 }

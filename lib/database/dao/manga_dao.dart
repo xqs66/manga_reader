@@ -19,6 +19,16 @@ class MangaDao {
       ..where((m) => m.id.isIn(ids))).get();
   }
 
+  static Future<List<MangaData>> getMangasByParentPaths(List<String> parentPaths) {
+    if (parentPaths.isEmpty) return Future.value([]);
+    return (appDb.select(appDb.manga)
+      ..where((m) => m.parentPath.isIn(parentPaths))).get();
+  }
+
+  static Future<List<MangaData>> getAllMangas() {
+    return appDb.select(appDb.manga).get();
+  }
+
   static Future<List<MangaData>> getRecentlyReadMangas({int limit = 100}) {
     return (appDb.select(appDb.manga)
       ..where((m) => m.lastReadTime.isNotNull())

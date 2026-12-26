@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:extended_image/extended_image.dart';
-import 'package:path/path.dart' as p;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +15,6 @@ import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page_state.dart';
-import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/ui/pages/more/settings/read/read_settings_page.dart';
 import 'package:manga_reader/settings/read_setting.dart';
@@ -451,7 +449,10 @@ class ReaderPageController extends GetxController {
           topLeft: .circular(16),
           topRight: .circular(16),
         ),
-        child: MangaInfoSheet(manga: state.readInfo.mangaInfo),
+        child: MangaInfoSheet(
+          manga: state.readInfo.mangaInfo,
+          readOnly: state.readInfo.repo != null,
+        ),
       ),
     );
     toggleMenuOpen();
@@ -553,12 +554,8 @@ class ReaderPageController extends GetxController {
 
     if (localMangaService.isZipFile(readingManga.path)) {
       try {
-        final cacheDir = p.join(
-          Directory.systemTemp.path,
-          'manga_reader',
-          MangaId.fromPath(readingManga.path).value,
-        );
-        final entryName = p.split(p.relative(image.path!, from: cacheDir)).join('/');
+        final entryName = image.archiveEntryName;
+        if (entryName == null) return;
         await localMangaService.deleteImageFromZip(
           File(readingManga.path),
           entryName,

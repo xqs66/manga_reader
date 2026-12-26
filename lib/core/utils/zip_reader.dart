@@ -3,9 +3,12 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 class ZipEntryMeta {
   final String name;
   final int localHeaderOffset;
+  final int crc32;
   final int compressedSize;
   final int uncompressedSize;
   final int compressionMethod; // 0=stored, 8=deflated
@@ -13,6 +16,7 @@ class ZipEntryMeta {
   const ZipEntryMeta({
     required this.name,
     required this.localHeaderOffset,
+    required this.crc32,
     required this.compressedSize,
     required this.uncompressedSize,
     required this.compressionMethod,
@@ -25,6 +29,28 @@ class ZipEntryMeta {
 class ZipReader {
   RandomAccessFile? _raf;
   List<ZipEntryMeta>? _entries;
+  late final String _cacheKey;
+
+  /// The central directory includes entry names, sizes and content CRCs.
+  String get cacheKey {
+    readEntries();
+    return _cacheKey;
+  }
+
+  static const _maxTailSize = 65535 + 22;
+
+  /// Use the exact buffer passed to the decoder, even if the file has since
+  /// been replaced at the same path.
+  static String cacheKeyForBytes(Uint8List bytes) {
+    final tail = Uint8List.sublistView(
+      bytes,
+      max(0, bytes.length - _maxTailSize),
+    );
+    final (offset, size) = _directoryLocation(tail);
+    return md5
+        .convert(Uint8List.sublistView(bytes, offset, offset + size))
+        .toString();
+  }
 
   ZipReader._();
 
@@ -39,18 +65,13 @@ class ZipReader {
     _raf = null;
   }
 
-  List<ZipEntryMeta> readEntries() {
-    if (_entries != null) return _entries!;
-
-    final fileSize = _raf!.lengthSync();
-    final tailSize = min(65536, fileSize).toInt();
-    _raf!.setPositionSync(fileSize - tailSize);
-    final tail = _raf!.readSync(tailSize);
-
+  static (int, int) _directoryLocation(Uint8List tail) {
     var eocdPos = -1;
     for (var i = tail.length - 22; i >= 0; i--) {
-      if (tail[i] == 0x50 && tail[i + 1] == 0x4b &&
-          tail[i + 2] == 0x05 && tail[i + 3] == 0x06) {
+      if (tail[i] == 0x50 &&
+          tail[i + 1] == 0x4b &&
+          tail[i + 2] == 0x05 &&
+          tail[i + 3] == 0x06) {
         eocdPos = i;
         break;
       }
@@ -58,12 +79,22 @@ class ZipReader {
     if (eocdPos == -1) throw const FormatException('EOCD record not found');
 
     final eocd = ByteData.sublistView(tail, eocdPos);
-    final cdOffset = eocd.getUint32(16, Endian.little);
-    final cdSize = eocd.getUint32(12, Endian.little);
+    return (
+      eocd.getUint32(16, Endian.little),
+      eocd.getUint32(12, Endian.little),
+    );
+  }
 
+  List<ZipEntryMeta> readEntries() {
+    if (_entries != null) return _entries!;
+
+    final fileSize = _raf!.lengthSync();
+    final tailSize = min(_maxTailSize, fileSize);
+    _raf!.setPositionSync(fileSize - tailSize);
+    final (cdOffset, cdSize) = _directoryLocation(_raf!.readSync(tailSize));
     _raf!.setPositionSync(cdOffset);
     final cdBytes = _raf!.readSync(cdSize);
-    final cd = ByteData.sublistView(Uint8List.fromList(cdBytes));
+    final cd = ByteData.sublistView(cdBytes);
 
     final entries = <ZipEntryMeta>[];
     var pos = 0;
@@ -88,17 +119,21 @@ class ZipReader {
         name = String.fromCharCodes(nameBytes);
       }
 
-      entries.add(ZipEntryMeta(
-        name: name,
-        localHeaderOffset: localHeaderOffset,
-        compressedSize: compressedSize,
-        uncompressedSize: uncompressedSize,
-        compressionMethod: compressionMethod,
-      ));
+      entries.add(
+        ZipEntryMeta(
+          name: name,
+          localHeaderOffset: localHeaderOffset,
+          crc32: cd.getUint32(pos + 16, Endian.little),
+          compressedSize: compressedSize,
+          uncompressedSize: uncompressedSize,
+          compressionMethod: compressionMethod,
+        ),
+      );
 
       pos += 46 + filenameLen + extraLen + commentLen;
     }
 
+    _cacheKey = md5.convert(cdBytes).toString();
     _entries = entries;
     return entries;
   }
@@ -128,9 +163,7 @@ class ZipReader {
       return Uint8List.fromList(compressed);
     }
     if (entry.compressionMethod == 8) {
-      return Uint8List.fromList(
-        ZLibDecoder(raw: true).convert(compressed),
-      );
+      return Uint8List.fromList(ZLibDecoder(raw: true).convert(compressed));
     }
     throw UnsupportedError(
       'Unsupported compression method: ${entry.compressionMethod}',

@@ -7,6 +7,7 @@ import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page_controller.dart';
+import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/ui/widgets/app_icon.dart';
@@ -29,6 +30,14 @@ class ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _controller = Get.put(ReaderPageController());
   final _state = Get.find<ReaderPageController>().state;
+
+  bool _showOriginalName() {
+    try {
+      return metadataSetting.showOriginalName;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   void initState() {
@@ -415,7 +424,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               child: AppBar(
                 primary: false,
                 title: Text(
-                  _state.readInfo.mangaInfo.title,
+                  _state.readInfo.mangaInfo.displayTitle(
+                    showOriginalName: _showOriginalName(),
+                  ),
                   style: UiConfig.readPageTitleStyle,
                   overflow: TextOverflow.ellipsis,
                 ),
