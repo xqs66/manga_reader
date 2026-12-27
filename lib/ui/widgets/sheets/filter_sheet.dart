@@ -29,14 +29,21 @@ class FilterSheet extends StatefulWidget {
     required MangaFilter initial,
     required ValueChanged<MangaFilter> onApply,
   }) {
-    return Get.bottomSheet(
-      FilterSheet(
-        mangas: mangas,
-        groupName: groupName,
-        initial: initial,
-        onApply: onApply,
-      ),
+    return showModalBottomSheet(
+      context: Get.overlayContext!,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: FilterSheet(
+          mangas: mangas,
+          groupName: groupName,
+          initial: initial,
+          onApply: onApply,
+        ),
+      ),
     );
   }
 

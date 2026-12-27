@@ -22,9 +22,16 @@ class TagEditSheet extends StatefulWidget {
   const TagEditSheet({super.key, this.tag});
 
   static Future<MangaTag?> show({MangaTag? tag}) {
-    return Get.bottomSheet<MangaTag>(
-      TagEditSheet(tag: tag),
+    return showModalBottomSheet<MangaTag>(
+      context: Get.overlayContext!,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: TagEditSheet(tag: tag),
+      ),
     );
   }
 
@@ -65,12 +72,16 @@ class _TagEditSheetState extends State<TagEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Container(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
         top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const .vertical(top: .circular(16)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

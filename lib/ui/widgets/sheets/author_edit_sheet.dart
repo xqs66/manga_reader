@@ -16,9 +16,16 @@ class AuthorEditSheet extends StatefulWidget {
     required String mangaId,
     String? currentName,
   }) async {
-    final result = await Get.bottomSheet<bool>(
-      AuthorEditSheet(mangaId: mangaId, currentName: currentName),
+    final result = await showModalBottomSheet<bool>(
+      context: Get.overlayContext!,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: AuthorEditSheet(mangaId: mangaId, currentName: currentName),
+      ),
     );
     return result == true;
   }

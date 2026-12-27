@@ -15,9 +15,16 @@ class TagPickerSheet extends StatefulWidget {
   const TagPickerSheet({super.key, required this.mangaIds});
 
   static Future<bool> show(List<String> mangaIds) async {
-    final result = await Get.bottomSheet<bool>(
-      TagPickerSheet(mangaIds: mangaIds),
+    final result = await showModalBottomSheet<bool>(
+      context: Get.overlayContext!,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: TagPickerSheet(mangaIds: mangaIds),
+      ),
     );
     return result == true;
   }

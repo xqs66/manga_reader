@@ -434,10 +434,17 @@ class ReaderPageController extends GetxController {
   }
 
   void handleOpenSettings() {
-    Get.bottomSheet(
-      const ClipRRect(
-        borderRadius: .only(topLeft: .circular(16), topRight: .circular(16)),
-        child: ReadSettingsPage(isBottomSheet: true),
+    showModalBottomSheet(
+      context: Get.overlayContext!,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: const ClipRRect(
+          borderRadius: .only(topLeft: .circular(16), topRight: .circular(16)),
+          child: ReadSettingsPage(isBottomSheet: true),
+        ),
       ),
     );
     toggleMenuOpen();
@@ -465,16 +472,23 @@ class ReaderPageController extends GetxController {
   }
 
   void handleOpenMangaInfo() {
-    Get.bottomSheet(
-      ClipRRect(
-        borderRadius: const .only(
-          topLeft: .circular(16),
-          topRight: .circular(16),
+    showModalBottomSheet(
+      context: Get.overlayContext!,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: MangaInfoSheet(
-          manga: state.readInfo.mangaInfo,
-          readOnly: state.readInfo.repo != null,
-          onRename: renameManga,
+        child: ClipRRect(
+          borderRadius: const .only(
+            topLeft: .circular(16),
+            topRight: .circular(16),
+          ),
+          child: MangaInfoSheet(
+            manga: state.readInfo.mangaInfo,
+            readOnly: state.readInfo.repo != null,
+            onRename: renameManga,
+          ),
         ),
       ),
     );
