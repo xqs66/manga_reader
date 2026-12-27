@@ -164,8 +164,12 @@ class MergeMangasPage extends StatelessWidget
   }
 
   @override
-  Widget buildListTile(BuildContext context, int index, Manga manga,
-      {bool buildCover = true}) {
+  Widget buildListTile(
+    BuildContext context,
+    int index,
+    Manga manga, {
+    bool buildCover = true,
+  }) {
     return GetBuilder<MergeMangasPageController>(
       id: '${controller.mangaListTileIdPrefix}::$index',
       builder: (_) {
@@ -230,7 +234,10 @@ class MergeMangasPage extends StatelessWidget
 
   Widget _buildContentArea() {
     if (!state.isDirSelected) {
-      return const EmptyState(icon: Icons.folder_rounded, title: AppStrings.selectSourceDirFirst);
+      return const EmptyState(
+        icon: Icons.folder_rounded,
+        title: AppStrings.selectSourceDirFirst,
+      );
     }
     if (state.isLoadingMangas) {
       return const Center(child: CircularProgressIndicator());
@@ -299,7 +306,9 @@ class MergeMangasPage extends StatelessWidget
               children: [
                 Expanded(
                   child: Text(
-                    AppStrings.selectedMangaCountUnit(state.selectedMangas.length),
+                    AppStrings.selectedMangaCountUnit(
+                      state.selectedMangas.length,
+                    ),
                     style: const TextStyle(fontSize: 14),
                   ),
                 ),
@@ -308,7 +317,11 @@ class MergeMangasPage extends StatelessWidget
                     _buildMergeDialog(),
                     barrierDismissible: false,
                   ),
-                  icon: const AppIcon(AppIcons.merge, size: 18, color: Colors.white),
+                  icon: const AppIcon(
+                    AppIcons.merge,
+                    size: 18,
+                    color: Colors.white,
+                  ),
                   label: const Text(AppStrings.startMerge),
                 ),
               ],
@@ -339,7 +352,13 @@ class MergeMangasPage extends StatelessWidget
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: controller.handleFillCommonPrefix,
+                  child: const Text(AppStrings.fillCommonPrefix),
+                ),
+              ),
               CheckboxListTile(
                 value: state.outputAsZip,
                 onChanged: controller.handleToggleOutputAsZip,

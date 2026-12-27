@@ -238,6 +238,7 @@ class AppStrings {
   static const newCollection = '新建合集';
   static const enterCollectionName = '请输入合集名称';
   static const enterCollectionNameShort = '请输入合集名';
+  static const fillCommonPrefix = '填入共有前缀';
   static const outputAsZip = '输出为 ZIP 压缩包';
   static const deleteSourceAfterMerge = '合并后删除原漫画';
   static const startMerge = '开始合并';

@@ -175,6 +175,21 @@ void main() {
     await tester.pump();
     expect(fake.merged?.map((e) => e.title), ['b', 'a']);
   });
+
+  test('merge dialog can fill the common prefix of selected titles', () async {
+    localMangaService.settingPath2Mangas['shelf'] = [
+      _book('abcabc'),
+      _book('abbbbb'),
+    ];
+    Get.put(HomePageController());
+    final shelf = Get.put(MangasPageController(repo: fake));
+    await shelf.enterMangaDir('shelf');
+    shelf.state.isSelectMode = true;
+    shelf.handleSelectManga(shelf.state.mangas[0]);
+    shelf.handleSelectManga(shelf.state.mangas[1]);
+    shelf.handleFillMergeCommonPrefix();
+    expect(shelf.mergeNameController.text, 'ab');
+  });
 }
 
 class _FakeRepo extends Fake implements MangaRepository {

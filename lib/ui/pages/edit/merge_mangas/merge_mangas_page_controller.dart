@@ -11,6 +11,7 @@ import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout_contr
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/core/utils/common_prefix.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:manga_reader/ui/widgets/dialogs/merge_progress_dialog.dart';
@@ -194,6 +195,16 @@ class MergeMangasPageController
     state.selectedMangas.clear();
     update([bodyId, titleId, cancelButtonId, appBarId]);
     if (Get.isDialogOpen ?? false) Get.back();
+  }
+
+  void handleFillCommonPrefix() {
+    final prefix = commonPrefix(
+      state.selectedMangas.map((manga) => manga.title),
+    );
+    state.targetDirNameController.value = TextEditingValue(
+      text: prefix,
+      selection: TextSelection.collapsed(offset: prefix.length),
+    );
   }
 
   void handleToggleDeleteSource(bool? value) {

@@ -898,7 +898,13 @@ class MangasPage extends StatefulWidget
                     border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: controller.handleFillMergeCommonPrefix,
+                    child: const Text(AppStrings.fillCommonPrefix),
+                  ),
+                ),
                 CheckboxListTile(
                   value: state.mergeOutputAsZip,
                   onChanged: controller.handleToggleMergeOutputAsZip,

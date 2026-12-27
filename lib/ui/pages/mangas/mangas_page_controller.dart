@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/core/utils/common_prefix.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/log_util.dart';
 import 'package:get/get.dart';
@@ -940,6 +941,16 @@ class MangasPageController
     mergeNameController.clear();
     state.mergeOutputAsZip = false;
     state.mergeDeleteSource = false;
+  }
+
+  void handleFillMergeCommonPrefix() {
+    final prefix = commonPrefix(
+      _selectedVisibleMangas().map((manga) => manga.title),
+    );
+    mergeNameController.value = TextEditingValue(
+      text: prefix,
+      selection: TextSelection.collapsed(offset: prefix.length),
+    );
   }
 
   void handleToggleMergeOutputAsZip(bool? value) {
