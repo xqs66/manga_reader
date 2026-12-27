@@ -76,6 +76,22 @@ void main() {
     localMangaService = originalService;
   });
 
+  test('card lookups follow replacements, reordering and removals', () {
+    final shelf = MangasPageController(repo: fake);
+    final a = _book('a');
+    final b = _book('b');
+    shelf.state.mangas = [a, b];
+    expect(shelf.currentManga(b), same(b));
+    final updated = _book('b');
+    shelf.state.mangas[1] = updated;
+    expect(shelf.currentManga(b), same(updated));
+    shelf.state.mangas = [updated, a];
+    expect(shelf.currentManga(b), same(updated));
+    shelf.state.mangas.removeAt(0);
+    expect(shelf.currentManga(a), same(a));
+    expect(shelf.currentManga(b), same(b));
+  });
+
   testWidgets('filter and search start from the visible shelf', (tester) async {
     final shelf = Get.put(MangasPageController());
     await shelf.enterMangaDir('shelf');

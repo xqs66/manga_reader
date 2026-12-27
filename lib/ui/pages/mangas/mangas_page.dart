@@ -149,14 +149,13 @@ class MangasPage extends StatefulWidget
   @override
   Widget buildNormalContent(BuildContext context) {
     if (state.isAtRoot) return _buildRootContent(context);
+    final mangas = controller.mangasForCurrentGrid;
     return Column(
       children: [
         _buildGroupBar(context),
         _buildFilterChips(context),
         Expanded(
-          child: controller.mangasForCurrentGrid.isEmpty
-              ? _buildEmptyContent()
-              : _buildMangas(),
+          child: mangas.isEmpty ? _buildEmptyContent() : _buildMangas(mangas),
         ),
       ],
     );
@@ -172,7 +171,7 @@ class MangasPage extends StatefulWidget
     return GetBuilder<MangasPageController>(
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
-        final current = _mangaById(manga);
+        final current = controller.currentManga(manga);
         final selected =
             state.isSelectMode && state.selectedMangaIds.contains(current.id);
         final order = selected ? state.selectionOrderOf(current.id) : 0;
@@ -187,7 +186,7 @@ class MangasPage extends StatefulWidget
     return GetBuilder<MangasPageController>(
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
-        final current = _mangaById(manga);
+        final current = controller.currentManga(manga);
         final isSelected =
             state.isSelectMode && state.selectedMangaIds.contains(current.id);
         final order = isSelected ? state.selectionOrderOf(current.id) : 0;
@@ -751,8 +750,7 @@ class MangasPage extends StatefulWidget
     );
   }
 
-  Widget _buildMangas() {
-    final mangas = controller.mangasForCurrentGrid;
+  Widget _buildMangas(List<Manga> mangas) {
     return readSetting.bookshelfLayout.value == BookshelfLayout.grid
         ? MangaGridView(mangas: mangas, cardBuilder: buildGridCard)
         : ScrollWrapper.scrollbar(
@@ -771,13 +769,6 @@ class MangasPage extends StatefulWidget
               },
             ),
           );
-  }
-
-  Manga _mangaById(Manga manga) {
-    for (final item in state.mangas) {
-      if (item.id == manga.id) return item;
-    }
-    return manga;
   }
 
   // ── Card / tile builders ──

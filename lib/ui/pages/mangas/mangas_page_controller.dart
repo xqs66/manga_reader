@@ -51,6 +51,23 @@ class MangasPageController
 
   final listScrollController = ScrollController();
 
+  Map<MangaId, int> _mangaIndices = {};
+
+  // Keep positions, not snapshots: reading progress can replace a manga in
+  // place. Reindex lazily after a sort, insertion or directory change.
+  Manga currentManga(Manga fallback) {
+    final mangas = state.mangas;
+    final index = _mangaIndices[fallback.id];
+    if (index != null &&
+        index < mangas.length &&
+        mangas[index].id == fallback.id) {
+      return mangas[index];
+    }
+    _mangaIndices = {for (final (i, manga) in mangas.indexed) manga.id: i};
+    final updated = _mangaIndices[fallback.id];
+    return updated == null ? fallback : mangas[updated];
+  }
+
   final normalAppBarActionsId = 'normalAppBarActionsId';
   final mangaIdPrefix = 'Manga';
   final groupIdPrefix = 'Group';
