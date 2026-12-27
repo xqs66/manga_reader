@@ -8,10 +8,9 @@ import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
-import 'package:manga_reader/core/extensions/string_ext.dart';
+import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
-import 'package:manga_reader/models/discovered_server.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/category_works_args.dart';
 import 'package:manga_reader/routes/routes.dart';
@@ -23,7 +22,8 @@ import 'package:manga_reader/ui/layout/list/components/manga_list_view.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_state.dart';
 import 'package:manga_reader/routes/app_route_observer.dart';
-import 'package:manga_reader/settings/path_setting.dart';
+import 'package:manga_reader/ui/pages/mangas/components/shelf_sheets.dart';
+import 'package:manga_reader/ui/pages/more/manage/add_directory.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/dialogs/common_dialog.dart';
@@ -38,10 +38,22 @@ import 'package:manga_reader/ui/widgets/styled_menu.dart';
 
 class MangasPage extends StatefulWidget
     with MangaListLayout<MangasPageController, MangasPageState> {
-  MangasPage({super.key});
+  MangasPage({super.key})
+      : _tag = null,
+        controller = Get.put(MangasPageController(), permanent: true);
+
+  MangasPage.remote(({String path, MangaRepository repo}) args, {super.key})
+      : _tag = _remoteTag,
+        controller = Get.put(
+          MangasPageController(repo: args.repo, remotePath: args.path),
+          tag: _remoteTag,
+        );
+
+  static const _remoteTag = 'lanBookshelf';
+  final String? _tag;
 
   @override
-  final controller = Get.put(MangasPageController(), permanent: true);
+  final MangasPageController controller;
 
   @override
   MangasPageState get state => controller.state;
@@ -52,27 +64,13 @@ class MangasPage extends StatefulWidget
   @override
   Widget buildLayout(BuildContext context) {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.appBarId,
       builder: (_) {
-        // System back on the bookshelf tab walks back one navigation level:
-        // search → selection → grid group → subdirectory → root. Only at the
-        // root does the default pop (exit app) go through.
         return PopScope(
-          canPop: controller.isShelfHome &&
-              !state.isSearchMode &&
-              !state.isSelectMode &&
-              state.currentGridGroup == null,
+          canPop: controller.canPopShelf,
           onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (state.isSearchMode) {
-              controller.toggleSearchMode();
-            } else if (state.isSelectMode) {
-              controller.toggleSelectMode();
-            } else if (state.currentGridGroup != null) {
-              controller.backFromGridGroup();
-            } else if (!controller.isShelfHome) {
-              controller.backToRoot();
-            }
+            if (!didPop) controller.handleShelfBack();
           },
           child: Scaffold(
             appBar: state.isSearchMode
@@ -90,67 +88,74 @@ class MangasPage extends StatefulWidget
 
   @override
   PreferredSizeWidget buildNormalAppBar(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
+    final switchable = controller.canSwitchDirectory;
+    final title = Row(
+      mainAxisSize: .min,
+      children: [
+        if (state.isRemotePath) ...[
+          const Icon(Icons.computer_rounded, size: 18),
+          const SizedBox(width: 6),
+        ] else if (switchable) ...[
+          const AppIcon(AppIcons.folder, size: 20, color: UiConfig.primaryColor),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            controller.shelfTitle,
+            maxLines: 1,
+            overflow: .ellipsis,
+            style: UiConfig.rootTitleStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ),
+        if (switchable) const Icon(Icons.expand_more_rounded),
+      ],
+    );
     return AppBar(
       automaticallyImplyLeading: false,
       toolbarHeight: 64,
-      titleSpacing: controller.isShelfHome ? 20 : 0,
-      leading: controller.isShelfHome
-          ? null
-          : IconButton(
-              onPressed: controller.backToRoot,
-              icon: const AppIcon(AppIcons.back),
-            ),
-      title: Row(
-        mainAxisSize: .min,
-        children: [
-          if (state.isRemotePath) ...[
-            const Icon(Icons.language_rounded, size: 18),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              controller.isShelfHome
-                  ? AppStrings.bookshelf
-                  : state.currentPath?.displayPath() ?? AppStrings.bookshelf,
-              overflow: .ellipsis,
-              style: UiConfig.rootTitleStyle.copyWith(color: ink),
-            ),
-          ),
-        ],
-      ),
+      titleSpacing: state.isRemotePath ? 0 : 20,
+      leading: state.isRemotePath
+          ? BackButton(onPressed: controller.handleShelfBack)
+          : null,
+      title: switchable
+          ? Tooltip(
+              message: AppStrings.switchDirectory,
+              child: InkWell(
+                borderRadius: .circular(10),
+                onTap: () => showDirectorySheet(context, controller),
+                child: SizedBox(height: 48, child: title),
+              ),
+            )
+          : title,
       centerTitle: false,
       actions: [
-        if (!state.isAtRoot) ...[
-          GetBuilder<MangasPageController>(
-            id: controller.normalAppBarActionsId,
-            builder: (_) => IconButton(
-              onPressed: controller.toggleSearchMode,
-              icon: const AppIcon(AppIcons.search),
-            ),
+        if (state.currentPath != null && !state.loadingDirectory) ...[
+          IconButton(
+            onPressed: controller.toggleSearchMode,
+            icon: const AppIcon(AppIcons.search),
           ),
-          GetBuilder<MangasPageController>(
-            id: controller.normalAppBarActionsId,
-            builder: (_) => IconButton(
-              onPressed: () => SortSheet.show(context, controller),
-              icon: const AppIcon(AppIcons.sort),
-              tooltip: AppStrings.sort,
-            ),
+          IconButton(
+            onPressed: () => SortSheet.show(context, controller),
+            icon: const AppIcon(AppIcons.sort),
+            tooltip: AppStrings.sort,
           ),
+          _buildPopMenu(context),
         ],
-        GetBuilder<MangasPageController>(
-          id: controller.normalAppBarActionsId,
-          builder: (_) => _buildPopMenu(),
-        ),
       ],
     );
   }
 
   @override
   Widget buildNormalContent(BuildContext context) {
-    if (state.isAtRoot) return _buildRootContent(context);
+    if (state.loadingDirectory) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.currentPath == null) return _buildSetup(context);
     final mangas = controller.mangasForCurrentGrid;
     return Column(
+      key: ValueKey(state.currentPath),
       children: [
         _buildGroupBar(context),
         _buildFilterChips(context),
@@ -169,6 +174,7 @@ class MangasPage extends StatefulWidget
     double cardWidth,
   ) {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
         final current = controller.currentManga(manga);
@@ -184,6 +190,7 @@ class MangasPage extends StatefulWidget
   Widget buildListTile(BuildContext context, int index, Manga manga,
       {bool buildCover = true}) {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: '${controller.mangaIdPrefix}::${manga.id}',
       builder: (_) {
         final current = controller.currentManga(manga);
@@ -210,6 +217,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildWrappedBody(BuildContext context) {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.bodyId,
       builder: (_) {
         return Column(
@@ -228,6 +236,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildRefreshIndicator() {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.refreshProgressId,
       builder: (_) {
         if (!state.isRefreshing) return const SizedBox.shrink();
@@ -237,207 +246,42 @@ class MangasPage extends StatefulWidget
   }
 
   Widget _buildEmptyContent() {
-    return const EmptyState(
-      icon: Icons.folder_open_rounded,
-      title: AppStrings.noMangaFound,
-      subtitle: AppStrings.noMangaFoundSubtitle,
-    );
-  }
-
-  Widget _buildRootContent(BuildContext context) {
-    final localPaths = pathSetting.paths;
-    final servers = state.connectedServers;
-    final hasLocal = localPaths.isNotEmpty;
-    final hasLan = servers.isNotEmpty;
-    final isEmpty = !hasLocal && !hasLan;
-
-    if (isEmpty) {
-      return Column(
-        children: [
-          const Expanded(child: EmptyState(
-            icon: Icons.wifi_find_rounded,
-            title: AppStrings.bookshelfEmpty,
-            subtitle: AppStrings.bookshelfEmptySubtitle,
-          )),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-            child: _buildAddServerButton(),
-          ),
-        ],
+    if (!state.filter.isEmpty) {
+      return EmptyState(
+        icon: Icons.filter_alt_off_outlined,
+        title: AppStrings.noFilteredWorks,
+        action: TextButton(onPressed: controller.clearFilter, child: const Text(AppStrings.clear)),
       );
     }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-      children: [
-        if (hasLocal) ...[
-          _buildSectionHeader(AppStrings.categoryBrowse),
-          _buildCategoryEntries(context),
-          _buildSectionHeader(AppStrings.local),
-          ...localPaths.map((path) => _buildLocalPathCard(context, path)),
-        ],
-        if (hasLan) ...[
-          _buildSectionHeader(AppStrings.lan),
-          ...servers.map((s) => _buildServerCard(context, s)),
-        ],
-        const SizedBox(height: 18),
-        _buildAddServerButton(),
-      ],
+    return EmptyState(
+      icon: Icons.folder_open_rounded,
+      title: state.currentGridGroup != null ? AppStrings.emptyGroup : AppStrings.noMangaFoundSubtitle,
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, top: 18, bottom: 10),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: UiConfig.mute,
-          letterSpacing: 1.6,
+  Widget _buildSetup(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.collections_bookmark_outlined,
+          title: AppStrings.bookshelfEmpty,
+          subtitle: AppStrings.bookshelfEmptySubtitle,
+          action: Column(
+            mainAxisSize: .min,
+            children: [
+              FilledButton.icon(
+                onPressed: pickMangaDirectory,
+                icon: const Icon(Icons.create_new_folder_outlined),
+                label: const Text(AppStrings.addPath),
+              ),
+              TextButton.icon(
+                onPressed: () => showLanSheet(context, controller),
+                icon: const Icon(Icons.computer_rounded),
+                label: const Text(AppStrings.lanBookshelf),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
-
-  Color _softFill(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? UiConfig.primarySoftDark
-          : UiConfig.primarySoft;
-
-  Widget _buildLocalPathCard(BuildContext context, String path) {
-    return InkWell(
-      onTap: () => controller.enterMangaDir(path),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: _softFill(context),
-                borderRadius: .circular(12),
-              ),
-              child: const Center(
-                child: AppIcon(
-                  AppIcons.folder,
-                  color: UiConfig.primaryColor,
-                  size: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                path.displayPath(),
-                maxLines: 2,
-                overflow: .ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const Text('›', style: TextStyle(fontSize: 18, color: UiConfig.mute)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildServerCard(BuildContext context, DiscoveredServer server) {
-    final connected = server.isConnected;
-    return InkWell(
-      onTap: connected ? () => controller.onServerTap(server) : null,
-      onLongPress: () => _showServerActions(server),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: _softFill(context),
-                borderRadius: .circular(12),
-              ),
-              child: Center(
-                child: AppIcon(
-                  AppIcons.computer,
-                  color: connected ? UiConfig.primaryColor : UiConfig.mute,
-                  size: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: .start,
-                children: [
-                  Text(
-                    server.displayName,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    connected
-                        ? '${server.host}:${server.port}'
-                        : AppStrings.serverSubtitle(server.host, server.port),
-                    style: const TextStyle(fontSize: 12, color: UiConfig.mute),
-                  ),
-                ],
-              ),
-            ),
-            if (!connected)
-              TextButton(
-                onPressed: () => controller.tryConnectServer(server),
-                child: const Text(AppStrings.connect),
-              )
-            else
-              const Text('›', style: TextStyle(fontSize: 18, color: UiConfig.mute)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showServerActions(DiscoveredServer server) {
-    StyledActionSheet.show(
-      context: Get.context!,
-      title: server.displayName,
-      actions: [
-        StyledAction(
-          label: AppStrings.deleteServer,
-          isDestructive: true,
-          onPressed: () => _confirmDeleteServer(server),
-        ),
-      ],
-    );
-  }
-
-  void _confirmDeleteServer(DiscoveredServer server) {
-    Get.dialog(CommonDialog(
-      title: AppStrings.deleteServer,
-      content: Text(AppStrings.confirmDeleteServer(server.displayName)),
-      onConfirm: () {
-        controller.removeConnectedServer(server);
-        Get.back();
-      },
-    ));
-  }
-
-  Widget _buildAddServerButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: () => controller.openAddServer(),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: UiConfig.primaryColor,
-          side: const BorderSide(color: UiConfig.primaryColor),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-        child: const Text(AppStrings.addServer),
       ),
     );
   }
@@ -455,71 +299,19 @@ class MangasPage extends StatefulWidget
 
   // ── Manga/group display ──
 
-  Widget _buildCategoryEntries(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildCategoryCard(
-            context,
-            title: AppStrings.authors,
-            subtitle: AppStrings.authorCountLabel(state.authorCount),
-            onTap: () => Get.toNamed(Routes.authors),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildCategoryCard(
-            context,
-            title: AppStrings.tags,
-            subtitle: AppStrings.tagCountLabel(state.tagCount),
-            onTap: () => Get.toNamed(Routes.tags),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategoryCard(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: .circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: .circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: const TextStyle(color: UiConfig.mute, fontSize: 12)),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildGroupBar(BuildContext context) {
-    final singleLocalHome = controller.isShelfHome && !controller.showsSourcePicker;
     return SizedBox(
       height: 44,
       child: Row(
         crossAxisAlignment: .start,
         children: [
-          if (singleLocalHome)
+          if (!state.isRemotePath)
             _buildGroupBarAction(
               label: AppStrings.category,
               padding: const .fromLTRB(8, 2, 4, 0),
               onPressed: () => _showCategoryMenu(context),
             ),
-          Expanded(child: _buildGroupChips(context, hasLeadingAction: singleLocalHome)),
+          Expanded(child: _buildGroupChips(context, hasLeadingAction: !state.isRemotePath)),
           if (!state.isRemotePath)
             _buildGroupBarAction(
               label: AppStrings.filter,
@@ -579,7 +371,7 @@ class MangasPage extends StatefulWidget
               trailing: const Text('›'),
               onTap: () {
                 Get.back();
-                Get.toNamed(Routes.authors);
+                Get.toNamed(Routes.authors, arguments: state.currentPath);
               },
             ),
             ListTile(
@@ -587,7 +379,7 @@ class MangasPage extends StatefulWidget
               trailing: const Text('›'),
               onTap: () {
                 Get.back();
-                Get.toNamed(Routes.tags);
+                Get.toNamed(Routes.tags, arguments: state.currentPath);
               },
             ),
           ],
@@ -766,6 +558,7 @@ class MangasPage extends StatefulWidget
           : () => Get.toNamed(
                 Routes.categoryWorks,
                 arguments: CategoryWorksArgs(
+                  parentPath: state.currentPath,
                   authorId: manga.metadata!.author!.id,
                   title: manga.metadata!.author!.name,
                 ),
@@ -816,6 +609,7 @@ class MangasPage extends StatefulWidget
               : () => Get.toNamed(
                     Routes.categoryWorks,
                     arguments: CategoryWorksArgs(
+                      parentPath: state.currentPath,
                       authorId: manga.metadata!.author!.id,
                       title: manga.metadata!.author!.name,
                     ),
@@ -905,11 +699,11 @@ class MangasPage extends StatefulWidget
 
   // ── App bar ──
 
-  StyledPopupMenu<String> _buildPopMenu() {
+  StyledPopupMenu<String> _buildPopMenu(BuildContext context) {
     final isRemote = state.isRemotePath;
     return StyledPopupMenu<String>(
       items: [
-        if (!state.isAtRoot && !isRemote)
+        if (!isRemote)
           StyledPopupItem(
             value: 'new_group',
             label: AppStrings.createGroup,
@@ -922,17 +716,21 @@ class MangasPage extends StatefulWidget
               : AppStrings.switchToList,
           onSelected: (_) => controller.toggleLayoutMode(),
         ),
-        if (!state.isAtRoot)
+        StyledPopupItem(
+          value: 'continue_last',
+          label: AppStrings.continueFromLastRead,
+          onSelected: (_) => controller.openLastReadManga(),
+        ),
+        StyledPopupItem(
+          value: 'random',
+          label: AppStrings.openRandomManga,
+          onSelected: (_) => controller.openRandomManga(),
+        ),
+        if (!isRemote)
           StyledPopupItem(
-            value: 'continue_last',
-            label: AppStrings.continueFromLastRead,
-            onSelected: (_) => controller.openLastReadManga(),
-          ),
-        if (!state.isAtRoot)
-          StyledPopupItem(
-            value: 'random',
-            label: AppStrings.openRandomManga,
-            onSelected: (_) => controller.openRandomManga(),
+            value: 'lan',
+            label: AppStrings.lanBookshelf,
+            onSelected: (_) => showLanSheet(context, controller),
           ),
         if (!isRemote)
           StyledPopupItem(
@@ -949,7 +747,7 @@ class MangasPage extends StatefulWidget
   }
 
   PreferredSizeWidget _buildSelectModeAppbar() {
-        final list = controller.visibleMangas;
+    final list = controller.visibleMangas;
     return SelectionAppBar(
       selectedCount: state.selectedMangaIds.length,
       onClear: controller.toggleSelectMode,
@@ -963,6 +761,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildBottomBar() {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.bodyId,
       builder: (_) {
         if (!state.isSelectMode) return const SizedBox.shrink();
@@ -1081,6 +880,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildMergeSelectedDialog() {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.mergeDialogId,
       builder: (_) {
         return CommonDialog(
@@ -1129,6 +929,7 @@ class MangasPage extends StatefulWidget
 
   Widget _buildDeleteGroupDialog(String groupName) {
     return GetBuilder<MangasPageController>(
+      tag: _tag,
       id: controller.deleteGroupDialogId,
       builder: (_) {
         return CommonDialog(

@@ -17,6 +17,7 @@ abstract class MangaListLayoutController<S extends MangaListLayoutState>
   void toggleSearchMode() {
     state.isSearchMode = !state.isSearchMode;
     if (!state.isSearchMode) {
+      _searchDebounceTimer?.cancel();
       state.searchTextController.clear();
       state.searchedMangas.clear();
     } else {

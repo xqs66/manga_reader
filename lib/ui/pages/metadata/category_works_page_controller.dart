@@ -20,6 +20,7 @@ class CategoryWorksPageController
     extends MangaListLayoutController<CategoryWorksPageState> {
   @override
   final state = CategoryWorksPageState();
+  late final String? parentPath;
 
   @override
   List<Manga> get searchSource => state.mangas;
@@ -38,6 +39,7 @@ class CategoryWorksPageController
   void onInit() {
     super.onInit();
     final args = CategoryWorksArgs.from(Get.arguments);
+    parentPath = args.parentPath;
     state.title = args.title;
     state.authorId = args.authorId;
     state.unidentifiedAuthor = args.unidentifiedAuthor;
@@ -53,6 +55,7 @@ class CategoryWorksPageController
 
   Future<void> reload() async {
     final result = await _repo.loadCategoryMangas(
+      parentPath: parentPath,
       authorId: state.authorId,
       unidentifiedAuthor: state.unidentifiedAuthor,
       tagId: state.tagId,

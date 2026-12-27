@@ -17,6 +17,14 @@ class AuthorsPageController extends GetxController {
       ? Get.find<MetadataRepository>()
       : metadataRepo;
 
+  late final String? parentPath;
+
+  @override
+  void onInit() {
+    super.onInit();
+    parentPath = Get.arguments as String?;
+  }
+
   @override
   void onReady() {
     super.onReady();
@@ -30,7 +38,9 @@ class AuthorsPageController extends GetxController {
   }
 
   Future<void> load() async {
-    final paths = pathSetting.paths.toList();
+    final paths = parentPath == null
+        ? pathSetting.paths.toList()
+        : [parentPath!];
     final authors = await _repo.listAuthors(paths);
     final unidentified = await _repo.unidentifiedCount(paths);
     if (authors is Ok<List<AuthorCount>>) state.authors = authors.value;
@@ -70,7 +80,8 @@ class AuthorsPageController extends GetxController {
   void openUnidentified() {
     Get.toNamed(
       Routes.categoryWorks,
-      arguments: const CategoryWorksArgs(
+      arguments: CategoryWorksArgs(
+        parentPath: parentPath,
         unidentifiedAuthor: true,
         title: AppStrings.unidentifiedAuthor,
       ),
@@ -81,6 +92,7 @@ class AuthorsPageController extends GetxController {
     Get.toNamed(
       Routes.categoryWorks,
       arguments: CategoryWorksArgs(
+        parentPath: parentPath,
         authorId: item.author.id,
         title: item.author.name,
       ),

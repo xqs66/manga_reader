@@ -7,4 +7,5 @@ class TagsPageState {
   int untagged = 0;
   bool sortByCount = true;
   bool searching = false;
+  bool managing = false;
 }

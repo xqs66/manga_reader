@@ -612,13 +612,15 @@ class MetadataRepositoryImpl
 
   @override
   Future<Result<List<Manga>>> loadCategoryMangas({
+    String? parentPath,
     int? authorId,
     bool unidentifiedAuthor = false,
     int? tagId,
     bool untagged = false,
   }) => _guard(() async {
+    final paths = parentPath == null ? pathSetting.paths.toList() : [parentPath];
     final idsResult = await mangaIdsForCategory(
-      parentPaths: pathSetting.paths.toList(),
+      parentPaths: paths,
       authorId: authorId,
       unidentifiedAuthor: unidentifiedAuthor,
       tagId: tagId,
@@ -627,7 +629,7 @@ class MetadataRepositoryImpl
     if (idsResult is! Ok<List<String>>) return <Manga>[];
     final wanted = idsResult.value.toSet();
     final mangas = <Manga>[];
-    for (final path in pathSetting.paths) {
+    for (final path in paths) {
       final list =
           localMangaService.settingPath2Mangas[path] ??
           await localMangaService.loadMangasInDir(Directory(path));

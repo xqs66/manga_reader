@@ -181,6 +181,7 @@ class CategoryWorksPage extends StatelessWidget
               : () => Get.toNamed(
                     Routes.categoryWorks,
                     arguments: CategoryWorksArgs(
+                      parentPath: controller.parentPath,
                       authorId: manga.metadata!.author!.id,
                       title: manga.metadata!.author!.name,
                     ),

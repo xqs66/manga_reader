@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
-import 'package:manga_reader/core/repository/metadata_repository.dart';
-import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_author.dart';
 import 'package:manga_reader/models/manga_filter.dart';
 import 'package:manga_reader/models/manga_tag.dart';
-import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/service/manga_filter_service.dart';
-import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
 
 class FilterSheet extends StatefulWidget {
@@ -50,8 +46,8 @@ class FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<FilterSheet> {
   late MangaFilter _filter;
-  List<MangaAuthor> _authors = [];
-  List<MangaTag> _tags = [];
+  late final List<MangaAuthor> _authors;
+  late final List<MangaTag> _tags;
   bool _showAllAuthors = false;
   final _authorQuery = TextEditingController();
 
@@ -59,27 +55,24 @@ class _FilterSheetState extends State<FilterSheet> {
   void initState() {
     super.initState();
     _filter = widget.initial;
-    _load();
+    final authors = <int, MangaAuthor>{};
+    final tags = <int, MangaTag>{};
+    for (final manga in widget.mangas) {
+      if (widget.groupName != null && manga.groupName != widget.groupName) continue;
+      final author = manga.metadata?.author;
+      if (author != null) authors[author.id] = author;
+      for (final tag in manga.metadata?.tags ?? const <MangaTag>[]) {
+        tags[tag.id] = tag;
+      }
+    }
+    _authors = authors.values.toList()..sort((a,b) => a.name.compareTo(b.name));
+    _tags = tags.values.toList()..sort((a,b) => a.name.compareTo(b.name));
   }
 
   @override
   void dispose() {
     _authorQuery.dispose();
     super.dispose();
-  }
-
-  Future<void> _load() async {
-    final authors = await metadataRepo.listAuthors(pathSetting.paths.toList());
-    final tags = await metadataRepo.listTags(pathSetting.paths.toList());
-    if (!mounted) return;
-    setState(() {
-      if (authors is Ok<List<AuthorCount>>) {
-        _authors = authors.value.map((e) => e.author).toList();
-      }
-      if (tags is Ok<List<TagCount>>) {
-        _tags = tags.value.map((e) => e.tag).toList();
-      }
-    });
   }
 
   int get _matchCount => mangaFilterService

@@ -39,12 +39,13 @@ import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 
 class MangasPageController
     extends MangaListLayoutController<MangasPageState> {
-  final MangaRepository _localRepo;
-  MangaRepository? _remoteRepo;
-  MangaRepository get _repo => _remoteRepo ?? _localRepo;
+  final MangaRepository _repo;
+  final String? remotePath;
 
-  MangasPageController({MangaRepository? repo})
-    : _localRepo = repo ?? Get.find<MangaRepository>();
+  MangasPageController({MangaRepository? repo, this.remotePath})
+      : _repo = repo ?? Get.find<MangaRepository>() {
+    state.isRemotePath = remotePath != null;
+  }
 
   @override
   final state = MangasPageState();
@@ -68,7 +69,6 @@ class MangasPageController
     return updated == null ? fallback : mangas[updated];
   }
 
-  final normalAppBarActionsId = 'normalAppBarActionsId';
   final mangaIdPrefix = 'Manga';
   final groupIdPrefix = 'Group';
   final mangasInGroupIdPrefix = 'MangasInGroup';
@@ -85,14 +85,15 @@ class MangasPageController
   static const _sortModeKey = 'sort_mode';
   static const _sortAscKey = 'sort_ascending';
   int _directoryVersion = 0;
-  late final Worker _layoutListener;
-  Worker? _pathListener;
+  final _listeners = <Worker>[];
 
   @override
   void onClose() {
     _directoryVersion++;
-    _layoutListener.dispose();
-    _pathListener?.dispose();
+    for (final listener in _listeners) {
+      listener.dispose();
+    }
+    state.searchTextController.dispose();
     listScrollController.dispose();
     mergeNameController.dispose();
     super.onClose();
@@ -102,27 +103,32 @@ class MangasPageController
   void onInit() {
     super.onInit();
     _restoreSort();
-    state.connectedServers = _loadSavedServers();
-    _layoutListener = ever(readSetting.bookshelfLayout, (_) {
+    _listeners.add(ever(readSetting.bookshelfLayout, (_) {
       update([bodyId, appBarId]);
-    });
+    }));
     try {
-      ever(metadataSetting.titleMode, (_) => _applySort());
-      ever(metadataSetting.showAuthor, (_) => update([bodyId]));
-      ever(metadataSetting.showListTags, (_) => update([bodyId]));
+      _listeners.add(ever(metadataSetting.titleMode, (_) => _applySort()));
+      _listeners.add(ever(metadataSetting.showAuthor, (_) => update([bodyId])));
+      _listeners.add(ever(metadataSetting.showListTags, (_) => update([bodyId])));
     } catch (_) {}
+    if (state.isRemotePath) return;
+    state.savedServers = _loadSavedServers();
     try {
-      _pathListener = ever(pathSetting.paths, (_) {
-        if (!isClosed) syncSourceMode();
-      });
+      _listeners.add(ever(pathSetting.paths, (_) {
+        if (!isClosed) syncLocalDirectory();
+      }));
     } catch (_) {}
   }
 
   @override
   void onReady() {
     super.onReady();
-    if (!isClosed && state.isAtRoot) _restoreDirectory();
-    refreshCategoryCounts();
+    if (isClosed || state.currentPath != null) return;
+    if (remotePath != null) {
+      enterMangaDir(remotePath!);
+    } else {
+      _restoreDirectory();
+    }
   }
 
   MetadataRepository get _metadataRepo =>
@@ -146,8 +152,6 @@ class MangasPageController
     if (path != null) {
       localMangaService.settingPath2Mangas[path] = state.mangas;
     }
-    await refreshCategoryCounts();
-    if (version != _directoryVersion) return;
     refreshSearchResults();
     _pruneHiddenSelection();
     update([
@@ -157,7 +161,7 @@ class MangasPageController
     ]);
   }
 
-  List<String> get _localPaths {
+  List<String> get localPaths {
     try {
       return pathSetting.paths.toList();
     } catch (_) {
@@ -165,33 +169,50 @@ class MangasPageController
     }
   }
 
-  bool get showsSourcePicker =>
-      _localPaths.length != 1 || state.connectedServers.isNotEmpty;
+  bool get canSwitchDirectory => !state.isRemotePath && localPaths.length > 1;
 
-  bool get isShelfHome =>
-      state.isAtRoot || (!showsSourcePicker && !state.isRemotePath);
+  String get shelfTitle {
+    final path = state.currentPath;
+    if (path == null || (!canSwitchDirectory && !state.isRemotePath)) {
+      return AppStrings.bookshelf;
+    }
+    return directoryName(path);
+  }
 
-  Future<void> syncSourceMode() async {
-    final paths = _localPaths;
-    if (!state.isAtRoot &&
-        !state.isRemotePath &&
-        state.currentPath != null &&
-        !paths.contains(state.currentPath)) {
-      backToRoot();
-      return;
+  String directoryName(String path) {
+    final name = p.posix.basename(path.replaceAll('\\', '/'));
+    return name.isEmpty ? path : name;
+  }
+
+  int mangaCount(String path) =>
+      localMangaService.settingPath2Mangas[path]?.length ?? 0;
+
+  Future<void> syncLocalDirectory() async {
+    if (state.isRemotePath) return;
+    final paths = localPaths;
+    if (paths.contains(state.currentPath)) {
+      update([appBarId]);
+    } else if (paths.isNotEmpty) {
+      await enterMangaDir(paths.first);
+    } else {
+      _resetDirectory(null);
+      _clearSavedDirectory();
     }
-    if (!showsSourcePicker) {
-      final path = paths.first;
-      if (state.isAtRoot ||
-          state.isRemotePath ||
-          state.currentPath != path) {
-        await enterMangaDir(path);
-      } else {
-        update([bodyId, appBarId, normalAppBarActionsId]);
-      }
-      return;
+  }
+
+  bool get canPopShelf =>
+      !state.isSearchMode && !state.isSelectMode && state.currentGridGroup == null;
+
+  void handleShelfBack() {
+    if (state.isSearchMode) {
+      toggleSearchMode();
+    } else if (state.isSelectMode) {
+      toggleSelectMode();
+    } else if (state.currentGridGroup != null) {
+      backFromGridGroup();
+    } else if (state.isRemotePath) {
+      Get.back();
     }
-    update([bodyId, appBarId, normalAppBarActionsId]);
   }
 
   void _restoreSort() {
@@ -202,6 +223,7 @@ class MangasPageController
   }
 
   void _saveSort() {
+    if (state.isRemotePath) return;
     storageService.write(_sortModeKey, state.sortMode.index);
     storageService.write(_sortAscKey, state.sortAscending);
   }
@@ -210,12 +232,12 @@ class MangasPageController
     // LocalMangaService finishes the initial scan before runApp.
     final path = storageService.read<String>(_lastPathKey);
     if (path == null) {
-      await syncSourceMode();
+      await syncLocalDirectory();
       return;
     }
     if (!localMangaService.settingPath2Mangas.containsKey(path)) {
       _clearSavedDirectory();
-      await syncSourceMode();
+      await syncLocalDirectory();
       return;
     }
     await enterMangaDir(path, restoredGroup: storageService.read<String>(_lastGroupKey));
@@ -227,8 +249,9 @@ class MangasPageController
   }
 
   Future<void> handlePopNext() async {
-    if (state.isAtRoot) {
-      await syncSourceMode();
+    if (state.loadingDirectory) return;
+    if (state.currentPath == null) {
+      await syncLocalDirectory();
       return;
     }
     if (state.isRemotePath) return _reloadRemoteMangas();
@@ -236,7 +259,7 @@ class MangasPageController
     final path = state.currentPath;
     final mangas = localMangaService.settingPath2Mangas[path];
     if (mangas == null) {
-      backToRoot();
+      await syncLocalDirectory();
       return;
     }
     final attached = await _attachMetadata(mangas);
@@ -253,23 +276,29 @@ class MangasPageController
     }
   }
 
-  Future<void> enterMangaDir(String path, {
-    MangaRepository? repo,
-    String? restoredGroup,
-  }) async {
-    final version = ++_directoryVersion;
-    state.isAtRoot = false;
+  void _resetDirectory(String? path) {
+    _directoryVersion++;
+    if (state.isSearchMode) toggleSearchMode();
+    if (state.isSelectMode) toggleSelectMode();
+    state.selectedMangaIds.clear();
+    state.filter = const MangaFilter();
     state.isRefreshing = false;
     state.currentPath = path;
+    state.loadingDirectory = path != null;
     state.currentGridGroup = null;
     state.groups = [];
     state.displayGroups.clear();
-    _remoteRepo = repo;
-    state.isRemotePath = repo != null;
+    state.mangas = [];
+    _mangaIndices.clear();
+    update([bodyId, appBarId, refreshProgressId]);
+  }
 
-    if (repo != null) {
-      _clearSavedDirectory();
-      final result = await repo.loadMangasInDir(Directory(path));
+  Future<void> enterMangaDir(String path, {String? restoredGroup}) async {
+    if (state.currentPath == path) return;
+    _resetDirectory(path);
+    final version = _directoryVersion;
+    if (state.isRemotePath) {
+      final result = await _repo.loadMangasInDir(Directory(path));
       if (version != _directoryVersion) return;
       if (result is Ok<List<Manga>>) {
         state.mangas = result.value.toList();
@@ -296,11 +325,12 @@ class MangasPageController
       }
     }
 
+    state.loadingDirectory = false;
     if (state.sortMode == SortMode.random) {
       state.mangas.shuffle(Random());
     }
     _applySort();
-    update([normalAppBarActionsId, appBarId]);
+    update([appBarId]);
   }
 
   void _extractGroupsFromMangas() {
@@ -335,29 +365,7 @@ class MangasPageController
       _applySort();
     } else {
       Fluttertoast.showToast(msg: AppStrings.connectFailedCheckServer);
-      if (state.currentServer != null) disconnectServer(state.currentServer!);
     }
-  }
-
-  void backToRoot() {
-    _directoryVersion++;
-    state.isAtRoot = true;
-    state.currentPath = null;
-    state.isRefreshing = false;
-    state.currentGridGroup = null;
-    state.mangas = [];
-    state.groups = [];
-    state.isRemotePath = false;
-    state.currentServer = null;
-    state.filter = const MangaFilter();
-    _remoteRepo = null;
-    _clearSavedDirectory();
-    refreshCategoryCounts();
-    if (!showsSourcePicker) {
-      enterMangaDir(_localPaths.first);
-      return;
-    }
-    update([bodyId, normalAppBarActionsId, appBarId]);
   }
 
   void enterGridGroup(String groupName) {
@@ -365,15 +373,15 @@ class MangasPageController
     if (!state.isRemotePath) storageService.write(_lastGroupKey, groupName);
     refreshSearchResults();
     _pruneHiddenSelection();
-    update([bodyId, normalAppBarActionsId, appBarId]);
+    update([bodyId, appBarId]);
   }
 
   void backFromGridGroup() {
     state.currentGridGroup = null;
-    storageService.remove(_lastGroupKey);
+    if (!state.isRemotePath) storageService.remove(_lastGroupKey);
     refreshSearchResults();
     _pruneHiddenSelection();
-    update([bodyId, normalAppBarActionsId, appBarId]);
+    update([bodyId, appBarId]);
   }
 
   @override
@@ -391,19 +399,6 @@ class MangasPageController
   List<Manga> get visibleMangas => state.isSearchMode
       ? state.searchedMangas
       : mangasForCurrentGrid;
-
-  Future<void> refreshCategoryCounts() async {
-    if (!Get.isRegistered<MetadataRepository>()) return;
-    final authors = await _metadataRepo.listAuthors(_localPaths);
-    final tags = await _metadataRepo.listTags(_localPaths);
-    if (authors is Ok<List<AuthorCount>>) {
-      state.authorCount = authors.value.length;
-    }
-    if (tags is Ok<List<TagCount>>) {
-      state.tagCount = tags.value.length;
-    }
-    update([bodyId]);
-  }
 
   String authorNameOf(int id) {
     for (final manga in state.mangas) {
@@ -496,7 +491,7 @@ class MangasPageController
   }
 
   Future<void> handleAddGroupToPath(String name, String path) async {
-    final result = await _localRepo.addGroup(name, path);
+    final result = await _repo.addGroup(name, path);
     if (result is Ok) {
       if (!state.isRemotePath && state.currentPath == path) state.groups.add(name);
       update([bodyId]);
@@ -505,7 +500,7 @@ class MangasPageController
 
   Future<void> handleRenameGroupInPath(
     String oldName, String newName, String path) async {
-    final added = await _localRepo.addGroup(newName, path);
+    final added = await _repo.addGroup(newName, path);
     if (added is Err) {
       Fluttertoast.showToast(msg: added.message);
       return;
@@ -513,9 +508,9 @@ class MangasPageController
     final mangas = localMangaService.settingPath2Mangas[path] ?? [];
     final ids =
         mangas.where((m) => m.groupName == oldName).map((m) => m.id).toSet();
-    final result = await _localRepo.moveMangasToGroup(ids, newName);
+    final result = await _repo.moveMangasToGroup(ids, newName);
     if (result is Ok) {
-      await _localRepo.removeGroup(oldName, path);
+      await _repo.removeGroup(oldName, path);
       for (final m in mangas.where((m) => m.groupName == oldName)) {
         mangas[mangas.indexOf(m)] = m.copyWith(groupName: newName);
       }
@@ -527,7 +522,7 @@ class MangasPageController
       }
       update([bodyId, appBarId]);
     } else {
-      await _localRepo.removeGroup(newName, path);
+      await _repo.removeGroup(newName, path);
       Fluttertoast.showToast(msg: result.errMessage ?? AppStrings.moveGroupFailed);
     }
   }
@@ -536,7 +531,7 @@ class MangasPageController
     final mangas = localMangaService.settingPath2Mangas[path] ?? [];
     final members = mangas.where((m) => m.groupName == groupName).toList();
     if (state.toDefaultGroupOnceDelete) {
-      final moved = await _localRepo.moveMangasToGroup(
+      final moved = await _repo.moveMangasToGroup(
         members.map((m) => m.id).toSet(), Constants.defaultGroupName);
       if (moved is Err) {
         Fluttertoast.showToast(msg: moved.message);
@@ -548,7 +543,7 @@ class MangasPageController
         }
       }
     } else {
-      final deleted = await _localRepo.deleteMangas(members);
+      final deleted = await _repo.deleteMangas(members);
       final deletedIds = deleted.deletedIds(members);
       mangas.removeWhere((m) => deletedIds.contains(m.id));
       if (deleted is Err) {
@@ -559,7 +554,7 @@ class MangasPageController
         return;
       }
     }
-    final removed = await _localRepo.removeGroup(groupName, path);
+    final removed = await _repo.removeGroup(groupName, path);
     if (removed is Err) {
       Fluttertoast.showToast(msg: removed.message);
       return;
@@ -810,19 +805,14 @@ class MangasPageController
   }
 
   Future<void> refreshMangas() async {
-    if (state.isRefreshing) return;
-    final version = _directoryVersion;
     final path = state.currentPath;
+    if (state.isRefreshing || state.loadingDirectory || path == null) return;
+    final version = _directoryVersion;
     state.isRefreshing = true;
     update([refreshProgressId]);
 
     try {
-      if (path == null) {
-        for (final source in localMangaService.settingPath2Mangas.keys.toList()) {
-          if (version != _directoryVersion) return;
-          await localMangaService.refreshMangasInDir(Directory(source));
-        }
-      } else if (state.isRemotePath) {
+      if (state.isRemotePath) {
         await _reloadRemoteMangas();
       } else {
         await localMangaService.refreshMangasInDir(Directory(path));
@@ -874,101 +864,50 @@ class MangasPageController
   Future<void> _saveServers() async {
     await storageService.write(
       _savedServersKey,
-      state.connectedServers.map((s) => s.toJson()).toList(),
+      state.savedServers.map((s) => s.toJson()).toList(),
     );
-  }
-
-  void addConnectedServer(DiscoveredServer server) {
-    if (!state.connectedServers.contains(server)) {
-      state.connectedServers.add(server);
-      _saveServers();
-      syncSourceMode();
-    }
   }
 
   void removeConnectedServer(DiscoveredServer server) {
-    state.connectedServers.remove(server);
+    state.savedServers.remove(server);
     _saveServers();
-    syncSourceMode();
+    update([serversId]);
   }
 
-  Future<bool> tryConnectServer(DiscoveredServer server) async {
-    final clientService = LanClientService(
-      host: server.host,
-      port: server.port,
-      token: server.token,
-    );
-    final ok = await clientService.healthCheck();
-    clientService.dispose();
-
-    if (ok) {
-      final i = state.connectedServers.indexOf(server);
-      if (i != -1) {
-        state.connectedServers[i] = server.copyWith(isConnected: true);
-        _saveServers();
-        update([bodyId]);
-      }
-    } else {
-      Fluttertoast.showToast(msg: AppStrings.cannotConnectServer(server.displayName));
-    }
-    return ok;
-  }
-
-  void disconnectServer(DiscoveredServer server) {
-    final i = state.connectedServers.indexOf(server);
-    if (i != -1 && state.connectedServers[i].isConnected) {
-      state.connectedServers[i] = server.copyWith(isConnected: false);
-      _saveServers();
-      update([bodyId]);
-    }
-  }
-
-  bool get isRemoteRepo => _repo.isReadOnly;
-
-  // ── LAN navigation ──
+  static const serversId = 'savedServers';
+  bool _openingServer = false;
 
   Future<void> openAddServer() async {
     final result = await Get.toNamed(Routes.lanDiscovery);
-    if (result is DiscoveredServer) {
-      addConnectedServer(result);
-      await onServerTap(result);
-    }
+    if (result is! DiscoveredServer) return;
+    state.savedServers.remove(result);
+    state.savedServers.add(result);
+    await _saveServers();
+    await onServerTap(result);
   }
 
   Future<void> onServerTap(DiscoveredServer server) async {
-    // Health check before navigating, so we don't open the paths page
-    // if the server is offline.
-    final clientService = LanClientService(
+    if (_openingServer) return;
+    _openingServer = true;
+    final client = LanClientService(
       host: server.host,
       port: server.port,
       token: server.token,
     );
-    final ok = await clientService.healthCheck();
-    if (!ok) {
-      clientService.dispose();
-      disconnectServer(server);
-      Fluttertoast.showToast(msg: AppStrings.serverOffline);
-      return;
-    }
-
-    // Mark as connected
-    final i = state.connectedServers.indexOf(server);
-    if (i != -1) {
-      state.connectedServers[i] = server.copyWith(isConnected: true);
-      _saveServers();
-      update([bodyId]);
-    }
-
-    final path = await Get.toNamed(
-      Routes.lanServerPaths,
-      arguments: server,
-    );
-    if (path is String) {
-      state.currentServer = server;
-      final remoteRepo = RemoteMangaRepository(clientService);
-      await enterMangaDir(path, repo: remoteRepo);
-    } else {
-      clientService.dispose();
+    try {
+      final ok = await runWithLoading(client.healthCheck);
+      if (ok != true) {
+        Fluttertoast.showToast(msg: AppStrings.serverOffline);
+        return;
+      }
+      final path = await Get.toNamed(Routes.lanServerPaths, arguments: server);
+      if (path is String) {
+        await Get.toNamed(Routes.lanBookshelf,
+          arguments: (path: path, repo: RemoteMangaRepository(client)));
+      }
+    } finally {
+      client.dispose();
+      _openingServer = false;
     }
   }
 

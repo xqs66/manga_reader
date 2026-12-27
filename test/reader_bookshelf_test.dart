@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:manga_reader/core/constants/app_strings.dart';
+import 'package:manga_reader/models/manga_filter.dart';
+import 'package:manga_reader/routes/routes.dart';
+import 'package:manga_reader/settings/path_setting.dart';
+import 'package:manga_reader/ui/pages/home/home_page_controller.dart';
+import 'package:manga_reader/ui/pages/mangas/mangas_page.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/enums/sort_mode.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
@@ -21,6 +27,7 @@ import 'package:manga_reader/ui/pages/lan/lan_server/lan_server_page_controller.
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page_controller.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 
 class _RunningServer extends Fake implements LanServerService {
   @override
@@ -100,6 +107,7 @@ Manga _book(String title, int pages, int year) => Manga(
 
 void main() {
   final originalStorage = storageService;
+  final originalPaths = pathSetting;
   final originalSettings = readSetting;
   final originalService = localMangaService;
   late _Repository repo;
@@ -108,6 +116,8 @@ void main() {
 
   setUp(() async {
     storageService = storage = _Storage();
+    pathSetting = PathSetting();
+    await pathSetting.doInit();
     readSetting = ReadSetting();
     await readSetting.doInit();
     localMangaService = LocalMangaService();
@@ -118,6 +128,7 @@ void main() {
 
   tearDown(() {
     Get.reset();
+    pathSetting = originalPaths;
     storageService = originalStorage;
     readSetting = originalSettings;
     localMangaService = originalService;
@@ -174,30 +185,192 @@ void main() {
     });
     final shelf = Get.put(MangasPageController());
     await tester.pumpWidget(const SizedBox());
-    expect(shelf.state.isAtRoot, isTrue);
+    expect(shelf.state.currentPath, isNull);
     expect(storage.values, isEmpty);
     await shelf.enterMangaDir('shelf');
     shelf.enterGridGroup('group');
     localMangaService.settingPath2Mangas.clear();
     await shelf.handlePopNext();
-    expect(shelf.state.isAtRoot, isTrue);
+    expect(shelf.state.currentPath, isNull);
     expect(localMangaService.settingPath2Mangas, isEmpty);
     expect(storage.values, isEmpty);
   });
 
-  testWidgets('a late server response cannot overwrite a local shelf', (
+  testWidgets(
+    'the first directory opens automatically and removed sources fall back',
+    (tester) async {
+      final shelf = Get.put(MangasPageController());
+      await tester.pumpWidget(const SizedBox());
+      pathSetting.paths.add('shelf');
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, 'shelf');
+      expect(shelf.visibleMangas, hasLength(2));
+      localMangaService.settingPath2Mangas['second'] = [];
+      pathSetting.paths.add('second');
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, 'shelf');
+      shelf.enterGridGroup('group');
+      pathSetting.removePath('shelf');
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, 'second');
+      expect(storage.values['last_source_path'], 'second');
+      expect(storage.values['last_group_name'], isNull);
+      pathSetting.removePath('second');
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, isNull);
+      expect(storage.values['last_source_path'], isNull);
+    },
+  );
+
+  testWidgets('switching clears filters, selection and pending searches', (
+    tester,
+  ) async {
+    final home = Get.put(HomePageController());
+    final shelf = Get.put(MangasPageController());
+    await shelf.enterMangaDir('shelf');
+    shelf.enterGridGroup('group');
+    shelf.applyFilter(const MangaFilter(unidentifiedAuthor: true));
+    shelf.handleLongPressManga(shelf.visibleMangas.first);
+    shelf.toggleSearchMode();
+    shelf.state.searchTextController.text = '10';
+    shelf.handleSearch();
+    localMangaService.settingPath2Mangas['second'] = [_book('other', 3, 2026)];
+    await shelf.enterMangaDir('second');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shelf.state.filter.isEmpty, isTrue);
+    expect(shelf.state.selectedMangaIds, isEmpty);
+    expect(shelf.state.searchedMangas, isEmpty);
+    expect(shelf.state.searchTextController.text, isEmpty);
+    expect(shelf.canPopShelf, isTrue);
+    expect(home.state.showBottomBar, isTrue);
+    expect(shelf.visibleMangas.single.title, 'other');
+  });
+
+  testWidgets(
+    'switching directories keeps a single shelf and consistent back behavior',
+    (tester) async {
+      storage.values['lan_saved_servers'] = [
+        <String, dynamic>{'host': 'localhost', 'port': 9000},
+      ];
+      localMangaService.settingPath2Mangas.addAll({'first': [], 'second': []});
+      pathSetting.paths.addAll(['first', 'second']);
+      await tester.pumpWidget(GetMaterialApp(home: MangasPage()));
+      await tester.pumpAndSettle();
+      final shelf = Get.find<MangasPageController>();
+      expect(shelf.state.currentPath, 'first');
+      expect(find.text(AppStrings.category), findsOneWidget);
+      expect(find.text('second'), findsNothing);
+      final folder = find.byWidgetPredicate(
+        (widget) => widget is AppIcon && widget.icon == AppIcons.folder,
+      );
+      expect(find.byTooltip(AppStrings.switchDirectory), findsOneWidget);
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.lanBookshelf));
+      await tester.pumpAndSettle();
+      expect(find.text('localhost:9000'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, 'first');
+      await tester.tap(find.text('first'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('second').first);
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentPath, 'second');
+      expect(find.text(AppStrings.category), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      shelf.enterGridGroup('group');
+      shelf.toggleSearchMode();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(shelf.state.isSearchMode, isFalse);
+      expect(shelf.state.currentGridGroup, 'group');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(shelf.state.currentGridGroup, isNull);
+      expect(shelf.state.currentPath, 'second');
+      pathSetting.removePath('first');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(AppStrings.switchDirectory), findsNothing);
+      expect(folder, findsNothing);
+      expect(find.text(AppStrings.bookshelf), findsOneWidget);
+      expect(find.text(AppStrings.category), findsOneWidget);
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.lanBookshelf));
+      await tester.pumpAndSettle();
+      expect(find.text('localhost:9000'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      pathSetting.removePath('second');
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.addPath), findsOneWidget);
+      expect(find.text(AppStrings.lanBookshelf), findsOneWidget);
+      await tester.tap(find.text(AppStrings.lanBookshelf));
+      await tester.pumpAndSettle();
+      expect(find.text('localhost:9000'), findsOneWidget);
+    },
+  );
+
+  testWidgets('remote browsing keeps local sort and group preferences', (
     tester,
   ) async {
     final shelf = Get.put(MangasPageController());
-    await tester.pump();
-    final pending = shelf.enterMangaDir('remote', repo: repo);
-    shelf.backToRoot();
     await shelf.enterMangaDir('shelf');
-    repo.remote.complete(Ok([_book('remote', 3, 2026)]));
-    await pending;
-    expect(shelf.state.mangas.first.title, '2');
-    expect(storage.values['last_source_path'], 'shelf');
+    shelf.enterGridGroup('group');
+    shelf.handleSort(SortMode.pageCount);
+    final saved = Map.of(storage.values);
+    repo.remote.complete(
+      Ok([_book('remote', 3, 2026).copyWith(groupName: 'remote group')]),
+    );
+    final remote = Get.put(
+      MangasPageController(repo: repo, remotePath: 'remote'),
+      tag: 'remote',
+    );
+    await tester.pumpWidget(const SizedBox());
+    remote.enterGridGroup('remote group');
+    remote.handleSort(SortMode.title);
+    expect(remote.visibleMangas.single.title, 'remote');
+    remote.handleShelfBack();
+    expect(remote.state.currentGridGroup, isNull);
+    expect(shelf.state.currentGridGroup, 'group');
+    expect(shelf.state.sortMode, SortMode.pageCount);
+    expect(storage.values, saved);
   });
+
+  testWidgets(
+    'a LAN route and late responses leave the local directory intact',
+    (tester) async {
+      localMangaService.settingPath2Mangas['first'] = [];
+      pathSetting.paths.add('first');
+      await tester.pumpWidget(
+        GetMaterialApp(home: MangasPage(), getPages: Routes.pages),
+      );
+      await tester.pumpAndSettle();
+      final shelf = Get.find<MangasPageController>();
+      shelf.enterGridGroup('group');
+      shelf.applyFilter(const MangaFilter(unidentifiedAuthor: true));
+      Get.toNamed(Routes.lanBookshelf, arguments: (path: 'remote', repo: repo));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final remote = tester
+          .widget<MangasPage>(find.byType(MangasPage))
+          .controller;
+      expect(remote.state.isRemotePath, isTrue);
+      expect(remote.state.currentPath, 'remote');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      repo.remote.complete(Ok([_book('remote', 3, 2026)]));
+      await tester.pump();
+      expect(remote.isClosed, isTrue);
+      expect(shelf.state.currentPath, 'first');
+      expect(shelf.state.mangas, isEmpty);
+      expect(shelf.state.filter.unidentifiedAuthor, isTrue);
+      expect(storage.values['last_source_path'], 'first');
+      expect(storage.values['last_group_name'], 'group');
+    },
+  );
 
   testWidgets(
     'random sort is restored and stays stable when returning from a book',

@@ -5,7 +5,11 @@ import 'package:manga_reader/core/enums/author_source.dart';
 import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/database/dao/manga_dao.dart';
 import 'package:manga_reader/database/database.dart';
+import 'package:manga_reader/models/local_image.dart';
+import 'package:manga_reader/models/manga.dart' as model;
+import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/models/recognition_result.dart';
+import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/models/result.dart';
 
 void main() {
@@ -41,6 +45,55 @@ void main() {
   tearDown(() async {
     await appDb.close();
   });
+
+  test(
+    'a shared author and tag only load works from the requested directory',
+    () async {
+      final originalService = localMangaService;
+      addTearDown(() => localMangaService = originalService);
+      localMangaService = LocalMangaService();
+      await MangaDao.insertManga(
+        MangaCompanion.insert(
+          id: 'm3',
+          parentPath: '/other',
+          title: '第三本',
+          sortOrder: 0,
+          type: 1,
+          size: 1,
+          pageCount: 3,
+        ),
+      );
+      final tag = (await repo.createTag('旅行', 0xFF1D9BF0)).okValue!;
+      for (final (id, path) in [('m1', '/books'), ('m3', '/other')]) {
+        localMangaService.settingPath2Mangas[path] = [
+          model.Manga(
+            id: MangaId(id),
+            path: '$path/$id',
+            title: id,
+            size: 1,
+            lastReadPage: 0,
+            pageCount: 3,
+            groupName: 'group',
+            cover: const LocalImage(path: 'cover.jpg'),
+          ),
+        ];
+        await repo.replaceMangaTags(id, [tag.id]);
+        await repo.setManualAuthor(id, '林夏');
+      }
+      final author = (await repo.listAuthors(['/books'])).okValue!.single;
+      expect(author.count, 1);
+      final tagged = await repo.loadCategoryMangas(
+        parentPath: '/other',
+        tagId: tag.id,
+      );
+      expect(tagged.okValue!.single.id.value, 'm3');
+      final authored = await repo.loadCategoryMangas(
+        parentPath: '/books',
+        authorId: author.author.id,
+      );
+      expect(authored.okValue!.single.id.value, 'm1');
+    },
+  );
 
   test('tag names are trimmed and case-insensitive unique', () async {
     final a = await repo.createTag('  Travel ', 0xFF1D9BF0);

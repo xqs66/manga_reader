@@ -31,12 +31,12 @@ class PathSetting extends ConfigBean with ServiceBeanMixin{
     if (!isPermissionGranted) return;
 
     if (paths.contains(path) || path.isEmpty) return;
+    // The bookshelf observes paths synchronously and reads the cache immediately.
+    final mangas = await localMangaService.loadMangasInDir(Directory(path), concurrency: 3);
+    if (paths.contains(path)) return;
+    localMangaService.settingPath2Mangas[path] = mangas;
     paths.add(path);
-    saveConfig('manga_paths', paths);
-
-    // Load mangas for the new path immediately so the bookshelf
-    // shows content without the user needing to manually refresh.
-    localMangaService.loadMangasInDir(Directory(path));
+    await saveConfig('manga_paths', paths);
   }
 
   void removePath(String path) {

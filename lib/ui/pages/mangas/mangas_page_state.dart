@@ -12,7 +12,7 @@ class MangasPageState extends MangaListLayoutState {
 
   Set<MangaId> selectedMangaIds = {};
 
-  bool isAtRoot = true;
+  bool loadingDirectory = true;
 
   String? currentPath;
 
@@ -61,14 +61,7 @@ class MangasPageState extends MangaListLayoutState {
   /// Whether the current manga list is from a remote LAN server.
   bool isRemotePath = false;
 
-  /// Currently connected LAN servers.
-  List<DiscoveredServer> connectedServers = [];
-
-  /// The server currently being browsed (for disconnect on error).
-  DiscoveredServer? currentServer;
+  List<DiscoveredServer> savedServers = [];
 
   MangaFilter filter = const MangaFilter();
-
-  int authorCount = 0;
-  int tagCount = 0;
 }

@@ -18,6 +18,14 @@ class TagsPageController extends GetxController {
       ? Get.find<MetadataRepository>()
       : metadataRepo;
 
+  late final String? parentPath;
+
+  @override
+  void onInit() {
+    super.onInit();
+    parentPath = Get.arguments as String?;
+  }
+
   @override
   void onReady() {
     super.onReady();
@@ -30,10 +38,26 @@ class TagsPageController extends GetxController {
     super.onClose();
   }
 
+  int _loadVersion = 0;
+
+  void toggleManagement() {
+    state.managing = !state.managing;
+    state.tags = [];
+    update([bodyId, appBarId]);
+    load();
+  }
+
   Future<void> load() async {
-    final paths = pathSetting.paths.toList();
-    final tags = await _repo.listTags(paths, includeUnused: true);
+    final paths = parentPath == null
+        ? pathSetting.paths.toList()
+        : [parentPath!];
+    final version = ++_loadVersion;
+    final tags = await _repo.listTags(
+      state.managing ? pathSetting.paths.toList() : paths,
+      includeUnused: state.managing,
+    );
     final untagged = await _repo.untaggedCount(paths);
+    if (version != _loadVersion || isClosed) return;
     if (tags is Ok<List<TagCount>>) state.tags = tags.value;
     if (untagged is Ok<int>) state.untagged = untagged.value;
     update([bodyId, appBarId]);
@@ -84,7 +108,8 @@ class TagsPageController extends GetxController {
   void openUntagged() {
     Get.toNamed(
       Routes.categoryWorks,
-      arguments: const CategoryWorksArgs(
+      arguments: CategoryWorksArgs(
+        parentPath: parentPath,
         untagged: true,
         title: AppStrings.untagged,
       ),
@@ -94,7 +119,11 @@ class TagsPageController extends GetxController {
   void openTag(TagCount item) {
     Get.toNamed(
       Routes.categoryWorks,
-      arguments: CategoryWorksArgs(tagId: item.tag.id, title: item.tag.name),
+      arguments: CategoryWorksArgs(
+        parentPath: parentPath,
+        tagId: item.tag.id,
+        title: item.tag.name,
+      ),
     );
   }
 }

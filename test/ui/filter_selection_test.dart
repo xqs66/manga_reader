@@ -7,7 +7,9 @@ import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
+import 'package:manga_reader/models/manga_author.dart';
 import 'package:manga_reader/models/manga_filter.dart';
+import 'package:manga_reader/ui/widgets/sheets/filter_sheet.dart';
 import 'package:manga_reader/models/manga_id.dart';
 import 'package:manga_reader/models/manga_metadata.dart';
 import 'package:manga_reader/models/manga_tag.dart';
@@ -92,6 +94,40 @@ void main() {
     expect(shelf.currentManga(b), same(b));
   });
 
+  testWidgets('filter choices come from the active group only', (tester) async {
+    final books = [
+      _book('a').copyWith(
+        metadata: const MangaMetadata(
+          author: MangaAuthor(id: 1, name: 'Alice'),
+          tags: [travel],
+        ),
+      ),
+      _book('b').copyWith(
+        groupName: 'other',
+        metadata: const MangaMetadata(
+          author: MangaAuthor(id: 2, name: 'Bob'),
+          tags: [heal],
+        ),
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FilterSheet(
+            mangas: books,
+            groupName: 'group',
+            initial: const MangaFilter(),
+            onApply: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Alice'), findsOneWidget);
+    expect(find.text('Bob'), findsNothing);
+    expect(find.text(travel.name), findsOneWidget);
+    expect(find.text(heal.name), findsNothing);
+  });
+
   testWidgets('filter and search start from the visible shelf', (tester) async {
     final shelf = Get.put(MangasPageController());
     await shelf.enterMangaDir('shelf');
@@ -113,13 +149,19 @@ void main() {
       _book('a', tags: [travel]),
       _book('b', tags: [travel]),
     ];
-    await tester.pumpWidget(const GetMaterialApp(home: Scaffold(body: SizedBox())));
+    await tester.pumpWidget(
+      const GetMaterialApp(home: Scaffold(body: SizedBox())),
+    );
     Get.put(HomePageController());
     final shelf = Get.put(MangasPageController(repo: fake));
     await shelf.enterMangaDir('shelf');
     shelf.state.isSelectMode = true;
-    shelf.handleSelectManga(shelf.state.mangas.firstWhere((m) => m.title == 'b'));
-    shelf.handleSelectManga(shelf.state.mangas.firstWhere((m) => m.title == 'a'));
+    shelf.handleSelectManga(
+      shelf.state.mangas.firstWhere((m) => m.title == 'b'),
+    );
+    shelf.handleSelectManga(
+      shelf.state.mangas.firstWhere((m) => m.title == 'a'),
+    );
     expect(shelf.state.selectedMangas.map((e) => e.title), ['b', 'a']);
     shelf.applyFilter(const MangaFilter(tagIds: {1}));
     expect(shelf.state.selectedMangas.map((e) => e.title), ['b', 'a']);

@@ -10,6 +10,7 @@ import 'package:manga_reader/ui/pages/more/history/reading_history_page.dart';
 import 'package:manga_reader/ui/pages/more/manage/group_manage_page.dart';
 import 'package:manga_reader/ui/pages/more/stats/reading_stats_page.dart';
 import 'package:manga_reader/ui/pages/reader/reader_page.dart';
+import 'package:manga_reader/ui/pages/mangas/mangas_page.dart';
 import 'package:manga_reader/ui/pages/metadata/authors_page.dart';
 import 'package:manga_reader/ui/pages/metadata/category_works_page.dart';
 import 'package:manga_reader/ui/pages/metadata/tags_page.dart';
@@ -32,6 +33,7 @@ class Routes {
   static const String moreCache = '/more/cache';
   static const String lanServer = '/lan/server';
   static const String lanDiscovery = '/lan/discovery';
+  static const String lanBookshelf = '/lan/bookshelf';
   static const String lanServerPaths = '/lan/serverPaths';
   static const String authors = '/metadata/authors';
   static const String tags = '/metadata/tags';
@@ -52,6 +54,7 @@ class Routes {
     GetPage(name: editArchive, page: () => const ArchiveMangasPage()),
     GetPage(name: lanServer, page: () => const LanServerPage()),
     GetPage(name: lanDiscovery, page: () => const LanDiscoveryPage()),
+    GetPage(name: lanBookshelf, page: () => MangasPage.remote(Get.arguments)),
     GetPage(name: lanServerPaths, page: () => const ServerPathsPage()),
     GetPage(name: authors, page: () => const AuthorsPage()),
     GetPage(name: tags, page: () => const TagsPage()),

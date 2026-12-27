@@ -28,6 +28,7 @@ abstract class MetadataRepository {
   Future<Result<List<Manga>>> attachMetadata(List<Manga> mangas);
 
   Future<Result<List<Manga>>> loadCategoryMangas({
+    String? parentPath,
     int? authorId,
     bool unidentifiedAuthor = false,
     int? tagId,

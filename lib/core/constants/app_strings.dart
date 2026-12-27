@@ -65,9 +65,13 @@ class AppStrings {
   // ── 书架 ──
   static const bookshelf = '书架';
   static const bookshelfEmpty = '书架为空';
-  static const bookshelfEmptySubtitle = '添加本地漫画源路径或连接局域网服务器';
+  static const bookshelfEmptySubtitle = '添加本地漫画目录，或连接局域网书架';
+  static const switchDirectory = '切换目录';
+  static const lanBookshelf = '局域网书架';
+  static const noFilteredWorks = '没有符合条件的漫画';
+  static const emptyGroup = '这个分组还没有漫画';
   static const noMangaFound = '未发现漫画';
-  static const noMangaFoundSubtitle = '请先在设置中添加漫画源路径';
+  static const noMangaFoundSubtitle = '当前目录下未发现漫画';
   static const local = '本机';
   static const lan = '局域网';
   static const searchHint = '搜索漫画...';
@@ -205,6 +209,8 @@ class AppStrings {
 
   // ── 更多 / 设置 ──
   static const manage = '管理';
+  static const manageAllTags = '管理全部标签';
+  static const finish = '完成';
   static const data = '数据';
   static const logs = '日志';
   static const appSettings = '应用设置';
@@ -294,12 +300,12 @@ class AppStrings {
   static String deleteGroupConfirm(String name) => '删除分组"$name"';
 
   // ── 路径管理 ──
-  static const pathManage = '源路径管理';
+  static const pathManage = '存储目录';
   static const pathManageSubtitle = '管理本地漫画存储目录';
-  static const addPath = '添加路径';
-  static const mangaSourcePath = '漫画源路径';
-  static const noSourcePath = '尚未添加任何漫画源';
-  static const noSourcePathList = '暂无漫画源路径';
+  static const addPath = '添加存储目录';
+  static const mangaSourcePath = '存储目录';
+  static const noSourcePath = '尚未添加存储目录';
+  static const noSourcePathList = '暂无存储目录';
 
   // ── 服务层 / 错误 ──
   static const loadMangasFailed = '加载漫画失败';

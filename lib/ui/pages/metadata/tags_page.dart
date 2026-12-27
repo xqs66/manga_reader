@@ -29,7 +29,11 @@ class TagsPage extends StatelessWidget {
                     ),
                     onChanged: (_) => controller.onQueryChanged(),
                   )
-                : const Text(AppStrings.tags),
+                : Text(
+                    state.managing ? AppStrings.manageAllTags : AppStrings.tags,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                  ),
             actions: [
               IconButton(
                 onPressed: controller.toggleSearch,
@@ -40,9 +44,19 @@ class TagsPage extends StatelessWidget {
                 icon: const Icon(Icons.sort_rounded),
               ),
               IconButton(
-                onPressed: controller.createTag,
-                icon: const Icon(Icons.add_rounded),
+                tooltip: state.managing
+                    ? AppStrings.finish
+                    : AppStrings.manageAllTags,
+                onPressed: controller.toggleManagement,
+                icon: Icon(
+                  state.managing ? Icons.check_rounded : Icons.edit_outlined,
+                ),
               ),
+              if (state.managing)
+                IconButton(
+                  onPressed: controller.createTag,
+                  icon: const Icon(Icons.add_rounded),
+                ),
             ],
           ),
           body: GetBuilder<TagsPageController>(
@@ -58,19 +72,22 @@ class TagsPage extends StatelessWidget {
                     itemCount: tags.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 2.0,
-                    ),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 2.0,
+                        ),
                     itemBuilder: (_, i) => _card(context, controller, tags[i]),
                   ),
                   const SizedBox(height: 12),
-                  ListTile(
-                    title: const Text(AppStrings.untagged),
-                    trailing: Text('${AppStrings.countUnitN(state.untagged)} ›'),
-                    onTap: controller.openUntagged,
-                  ),
+                  if (!state.managing)
+                    ListTile(
+                      title: const Text(AppStrings.untagged),
+                      trailing: Text(
+                        '${AppStrings.countUnitN(state.untagged)} ›',
+                      ),
+                      onTap: controller.openUntagged,
+                    ),
                 ],
               );
             },
@@ -116,8 +133,9 @@ class TagsPage extends StatelessWidget {
     TagCount item,
   ) {
     return InkWell(
-      onTap: () => controller.openTag(item),
-      onLongPress: () => _menu(context, controller, item),
+      onTap: controller.state.managing
+          ? () => _menu(context, controller, item)
+          : () => controller.openTag(item),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(

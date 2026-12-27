@@ -4,7 +4,7 @@ import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
-import 'package:manga_reader/core/utils/file_util.dart';
+import 'package:manga_reader/ui/pages/more/manage/add_directory.dart';
 
 import 'package:manga_reader/settings/path_setting.dart';
 import 'package:manga_reader/ui/widgets/app_icon.dart';
@@ -23,7 +23,7 @@ class _PathManagePageState extends State<PathManagePage> {
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.mangaSourcePath), centerTitle: false),
       floatingActionButton: FloatingActionButton(
-        onPressed: _handleAddPath,
+        onPressed: pickMangaDirectory,
         child: const Icon(Icons.add_rounded),
       ),
       body: Obx(
@@ -47,7 +47,7 @@ class _PathManagePageState extends State<PathManagePage> {
                     ),
                     const SizedBox(height: 8),
                     TextButton.icon(
-                      onPressed: _handleAddPath,
+                      onPressed: pickMangaDirectory,
                       icon: const Icon(Icons.add_rounded),
                       label: const Text(AppStrings.addPath),
                     ),
@@ -110,10 +110,4 @@ class _PathManagePageState extends State<PathManagePage> {
     );
   }
 
-  Future<void> _handleAddPath() async {
-    final dir = await FileUtil.selectDir();
-    if (dir != null) {
-      pathSetting.addPath(dir.path);
-    }
-  }
 }
