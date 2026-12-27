@@ -3,27 +3,21 @@ import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
-import 'package:manga_reader/service/local_manga_service.dart';
-import 'package:manga_reader/ui/pages/more/manage/add_directory.dart';
-
 import 'package:manga_reader/settings/path_setting.dart';
+import 'package:manga_reader/ui/pages/more/manage/path_manage_page_controller.dart';
 import 'package:manga_reader/ui/widgets/app_icon.dart';
 
-class PathManagePage extends StatefulWidget {
+class PathManagePage extends StatelessWidget {
   const PathManagePage({super.key});
 
   @override
-  State<PathManagePage> createState() => _PathManagePageState();
-}
-
-class _PathManagePageState extends State<PathManagePage> {
-  @override
   Widget build(BuildContext context) {
+    final controller = Get.put(PathManagePageController());
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.mangaSourcePath), centerTitle: false),
       floatingActionButton: FloatingActionButton(
-        onPressed: pickMangaDirectory,
+        onPressed: controller.handleAddPath,
         child: const Icon(Icons.add_rounded),
       ),
       body: Obx(
@@ -47,7 +41,7 @@ class _PathManagePageState extends State<PathManagePage> {
                     ),
                     const SizedBox(height: 8),
                     TextButton.icon(
-                      onPressed: pickMangaDirectory,
+                      onPressed: controller.handleAddPath,
                       icon: const Icon(Icons.add_rounded),
                       label: const Text(AppStrings.addPath),
                     ),
@@ -59,8 +53,6 @@ class _PathManagePageState extends State<PathManagePage> {
                 itemCount: pathSetting.paths.length,
                 itemBuilder: (context, index) {
                   final path = pathSetting.paths[index];
-                  final mangas =
-                      localMangaService.settingPath2Mangas[path] ?? [];
                   return DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border(
@@ -91,14 +83,14 @@ class _PathManagePageState extends State<PathManagePage> {
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        AppStrings.countMangaUnit(mangas.length),
+                        AppStrings.countMangaUnit(controller.mangaCount(path)),
                         style: const TextStyle(
                           fontSize: 12,
                           color: UiConfig.mute,
                         ),
                       ),
                       trailing: IconButton(
-                        onPressed: () => pathSetting.removePath(path),
+                        onPressed: () => controller.handleRemovePath(path),
                         icon: const AppIcon(AppIcons.close, size: 18),
                         color: UiConfig.danger,
                       ),
@@ -109,5 +101,4 @@ class _PathManagePageState extends State<PathManagePage> {
       ),
     );
   }
-
 }

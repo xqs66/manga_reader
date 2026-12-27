@@ -76,7 +76,7 @@ class MangaListTileCard extends StatelessWidget {
       return const SizedBox(width: _coverW, height: _coverH);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: .circular(8),
       child: CoverImage(
         listTile: true,
         path: cover.path,

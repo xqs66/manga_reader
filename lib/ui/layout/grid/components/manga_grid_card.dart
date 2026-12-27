@@ -48,11 +48,11 @@ class MangaGridCard extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: .circular(12),
                 border: Border.all(color: line),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: .circular(12),
                 child: SizedBox(
                   width: width,
                   height: h,
@@ -146,7 +146,7 @@ class MangaGridCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: const Color(0x990F1419),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: .circular(6),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

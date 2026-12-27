@@ -7,6 +7,7 @@ export 'package:manga_reader/core/enums/bookshelf_layout.dart';
 export 'package:manga_reader/core/enums/reading_mode.dart';
 import 'package:manga_reader/core/enums/bookshelf_layout.dart';
 import 'package:manga_reader/core/enums/reading_mode.dart';
+import 'package:manga_reader/core/enums/sort_mode.dart';
 
 ReadSetting readSetting = ReadSetting();
 
@@ -116,6 +117,40 @@ class ReadSetting extends ConfigBean with ServiceBeanMixin {
     saturation.value = value;
     await saveConfig(ReadSettingKeys.saturation, value);
   }
+
+  SortMode readBookshelfSortMode() {
+    final modeIndex =
+        storageService.read<int>(ReadSettingKeys.bookshelfSortMode) ?? 0;
+    return SortMode.values[modeIndex.clamp(0, SortMode.values.length - 1)];
+  }
+
+  bool readBookshelfSortAscending() =>
+      storageService.read<bool>(ReadSettingKeys.bookshelfSortAscending) ?? true;
+
+  Future<void> saveBookshelfSort(SortMode mode, bool ascending) {
+    return Future.wait([
+      saveConfig(ReadSettingKeys.bookshelfSortMode, mode.index),
+      saveConfig(ReadSettingKeys.bookshelfSortAscending, ascending),
+    ]);
+  }
+
+  String? readLastSourcePath() =>
+      storageService.read<String>(ReadSettingKeys.lastSourcePath);
+
+  String? readLastGroupName() =>
+      storageService.read<String>(ReadSettingKeys.lastGroupName);
+
+  Future<void> saveLastSourcePath(String path) =>
+      saveConfig(ReadSettingKeys.lastSourcePath, path);
+
+  Future<void> saveLastGroupName(String groupName) =>
+      saveConfig(ReadSettingKeys.lastGroupName, groupName);
+
+  Future<void> clearLastSourcePath() =>
+      storageService.remove(ReadSettingKeys.lastSourcePath);
+
+  Future<void> clearLastGroupName() =>
+      storageService.remove(ReadSettingKeys.lastGroupName);
 }
 
 class ReadSettingKeys {
@@ -129,4 +164,8 @@ class ReadSettingKeys {
   static const String doublePageSpacing = 'doublePageSpacing';
   static const String contrast = 'contrast';
   static const String saturation = 'saturation';
+  static const String bookshelfSortMode = 'sort_mode';
+  static const String bookshelfSortAscending = 'sort_ascending';
+  static const String lastSourcePath = 'last_source_path';
+  static const String lastGroupName = 'last_group_name';
 }

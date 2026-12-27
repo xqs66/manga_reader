@@ -204,6 +204,28 @@ class _FakeRepo extends Fake implements MangaRepository {
       const Ok(null);
 
   @override
+  bool hasCachedDirectory(String path) =>
+      localMangaService.settingPath2Mangas.containsKey(path);
+
+  @override
+  List<Manga> cachedMangas(String path) =>
+      localMangaService.settingPath2Mangas[path] ?? [];
+
+  @override
+  void replaceCachedMangas(String path, List<Manga> mangas) {
+    localMangaService.settingPath2Mangas[path] = mangas;
+  }
+
+  @override
+  void shuffleCachedMangas(String path) {
+    localMangaService.settingPath2Mangas[path]?.shuffle();
+  }
+
+  @override
+  int cachedMangaCount(String path) =>
+      localMangaService.settingPath2Mangas[path]?.length ?? 0;
+
+  @override
   Future<Result<Manga>> mergeMangas(
     List<Manga> mangas,
     Directory output, {

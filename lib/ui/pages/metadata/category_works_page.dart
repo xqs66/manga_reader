@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
-import 'package:manga_reader/models/category_works_args.dart';
 import 'package:manga_reader/models/manga.dart';
-import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_card.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_view.dart';
@@ -181,15 +179,7 @@ class CategoryWorksPage extends StatelessWidget
               : () => controller.handleOpenMangaInfo(manga),
           onAuthorTap: manga.metadata?.author == null
               ? null
-              : () => Get.toNamed(
-                    Routes.categoryWorks,
-                    arguments: CategoryWorksArgs(
-                      parentPath: controller.parentPath,
-                      authorId: manga.metadata!.author!.id,
-                      title: manga.metadata!.author!.name,
-                    ),
-                    preventDuplicates: false,
-                  ),
+              : () => controller.handleOpenAuthor(manga),
         ),
         if (selected)
           Positioned(

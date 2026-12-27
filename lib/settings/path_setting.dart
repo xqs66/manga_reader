@@ -6,6 +6,7 @@ import 'package:manga_reader/service/base/service_lifecircle_bean.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/service/storage_service.dart';
 import 'package:manga_reader/core/utils/permission_util.dart';
+import 'package:manga_reader/models/discovered_server.dart';
 
 PathSetting pathSetting = PathSetting();
 
@@ -50,4 +51,18 @@ class PathSetting extends ConfigBean with ServiceBeanMixin{
     final List<String> savedPaths = storageService.read<List<String>>('manga_paths') ?? [];
     paths.assignAll(savedPaths);
   }
+
+  List<DiscoveredServer> readSavedServers() {
+    final raw = storageService.read<List<dynamic>>(_savedServersKey);
+    if (raw == null) return [];
+    return raw
+        .cast<Map<String, dynamic>>()
+        .map(DiscoveredServer.fromJson)
+        .toList();
+  }
+
+  Future<void> saveSavedServers(List<DiscoveredServer> servers) =>
+      saveConfig(_savedServersKey, servers.map((s) => s.toJson()).toList());
+
+  static const _savedServersKey = 'lan_saved_servers';
 }

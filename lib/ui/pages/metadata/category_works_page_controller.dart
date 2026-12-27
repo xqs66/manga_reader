@@ -185,6 +185,20 @@ class CategoryWorksPageController
     return Ok(result.okValue!.manga);
   }
 
+  void handleOpenAuthor(Manga manga) {
+    final author = manga.metadata?.author;
+    if (author == null) return;
+    Get.toNamed(
+      Routes.categoryWorks,
+      arguments: CategoryWorksArgs(
+        parentPath: parentPath,
+        authorId: author.id,
+        title: author.name,
+      ),
+      preventDuplicates: false,
+    );
+  }
+
   Future<void> handleMangaTap(Manga manga) async {
     if (state.isSelectMode) {
       handleSelectManga(manga);

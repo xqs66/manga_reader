@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
-import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_tag.dart';
 import 'package:manga_reader/models/result.dart';
-import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/metadata_setting.dart';
-import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/ui/widgets/dialogs/rename_manga_dialog.dart';
+import 'package:manga_reader/ui/widgets/manga_info_sheet_controller.dart';
 import 'package:manga_reader/ui/widgets/sheets/author_edit_sheet.dart';
 import 'package:manga_reader/ui/widgets/manga_info_tags.dart';
 import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
-import 'package:path/path.dart' as p;
 
 class MangaInfoSheet extends StatefulWidget {
   final Manga manga;
@@ -64,22 +61,26 @@ class MangaInfoSheet extends StatefulWidget {
 }
 
 class _MangaInfoSheetState extends State<MangaInfoSheet> {
-  late Manga _manga;
+  late final String _tag;
+  late final MangaInfoSheetController controller;
 
   @override
   void initState() {
     super.initState();
-    _manga = widget.manga;
-    if (!widget.readOnly) _reload();
+    _tag = UniqueKey().toString();
+    controller = Get.put(
+      MangaInfoSheetController(
+        manga: widget.manga,
+        readOnly: widget.readOnly,
+      ),
+      tag: _tag,
+    );
   }
 
-  Future<void> _reload() async {
-    final id = _manga.id;
-    final attached = await metadataRepo.attachMetadata([_manga]);
-    if (!mounted || _manga.id != id) return;
-    final value = attached.okValue;
-    if (value == null || value.isEmpty) return;
-    setState(() => _manga = value.first);
+  @override
+  void dispose() {
+    Get.delete<MangaInfoSheetController>(tag: _tag);
+    super.dispose();
   }
 
   Future<void> _editOriginalName() async {
@@ -87,30 +88,28 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
       context: context,
       barrierDismissible: false,
       builder: (_) => RenameMangaDialog(
-        title: _manga.title,
-        suffix: localMangaService.isZipFile(_manga.path)
-            ? p.extension(_manga.path)
-            : '',
+        title: controller.manga.title,
+        suffix: controller.archiveSuffix,
         onRename: widget.onRename!,
       ),
     );
-    if (mounted && renamed != null) setState(() => _manga = renamed);
-  }
-
-  Future<void> _afterEdit() async {
-    final refreshed = await metadataRepo.refreshLocalCaches();
-    if (refreshed is Err<void>) return;
-    await _reload();
-    if (Get.isRegistered<MangasPageController>()) {
-      await Get.find<MangasPageController>().refreshVisibleMetadata();
-    }
+    if (mounted && renamed != null) controller.applyRename(renamed);
   }
 
   @override
   Widget build(BuildContext context) {
-    final typeName = _manga.path.endsWith('.epub')
+    return GetBuilder<MangaInfoSheetController>(
+      tag: _tag,
+      id: MangaInfoSheetController.bodyId,
+      builder: (controller) => _buildBody(context, controller),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, MangaInfoSheetController controller) {
+    final manga = controller.manga;
+    final typeName = controller.isEpub
         ? AppStrings.epubType
-        : localMangaService.isZipFile(_manga.path)
+        : controller.isArchive
         ? AppStrings.zipType
         : AppStrings.folderType;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -121,11 +120,11 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
         ? const Color(0xFF9E9E9E)
         : const Color(0xFF757575);
     final bgColor = Theme.of(context).scaffoldBackgroundColor;
-    final title = _manga.displayTitle(
+    final title = manga.displayTitle(
       showOriginalName: metadataSetting.showOriginalName,
     );
-    final tags = _manga.metadata?.tags ?? const <MangaTag>[];
-    final circle = _manga.metadata?.circle;
+    final tags = manga.metadata?.tags ?? const <MangaTag>[];
+    final circle = manga.metadata?.circle;
 
     return Container(
       color: bgColor,
@@ -177,7 +176,7 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   const SizedBox(height: 12),
                   _buildInfoRow(
                     AppStrings.authors,
-                    _manga.authorName ?? AppStrings.unidentifiedAuthor,
+                    manga.authorName ?? AppStrings.unidentifiedAuthor,
                     textColor,
                     subtitleColor,
                     trailing: widget.readOnly
@@ -187,10 +186,10 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                         ? null
                         : () async {
                             final changed = await AuthorEditSheet.show(
-                              mangaId: _manga.id.value,
-                              currentName: _manga.authorName,
+                              mangaId: manga.id.value,
+                              currentName: manga.authorName,
                             );
-                            if (changed) await _afterEdit();
+                            if (changed) await controller.afterEdit();
                           },
                   ),
                   if (circle != null && circle.isNotEmpty) ...[
@@ -245,9 +244,9 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                           TextButton(
                             onPressed: () async {
                               final changed = await TagPickerSheet.show([
-                                _manga.id.value,
+                                manga.id.value,
                               ]);
-                              if (changed) await _afterEdit();
+                              if (changed) await controller.afterEdit();
                             },
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
@@ -266,7 +265,7 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.originalName,
-                    _manga.title,
+                    manga.title,
                     textColor,
                     subtitleColor,
                     maxLines: 0,
@@ -284,18 +283,18 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                           const SizedBox(width: 8),
                         _buildNameAction(
                           tooltip: AppStrings.copy,
-                          onPressed: () => FileUtil.copyMangaName(_manga.title),
+                          onPressed: () => FileUtil.copyMangaName(manga.title),
                           icon: Icons.copy_rounded,
                           color: subtitleColor,
                         ),
                       ],
                     ),
                   ),
-                  if (_manga.metadata?.matchedRuleName != null) ...[
+                  if (manga.metadata?.matchedRuleName != null) ...[
                     _buildDivider(isDark),
                     _buildInfoRow(
                       AppStrings.recognitionSource,
-                      _manga.metadata!.matchedRuleName!,
+                      manga.metadata!.matchedRuleName!,
                       textColor,
                       subtitleColor,
                     ),
@@ -310,14 +309,14 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.pageCount,
-                    AppStrings.pageCountLabel(_manga.pageCount),
+                    AppStrings.pageCountLabel(manga.pageCount),
                     textColor,
                     subtitleColor,
                   ),
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.size,
-                    FileUtil.formatFileSize(_manga.size),
+                    FileUtil.formatFileSize(manga.size),
                     textColor,
                     subtitleColor,
                   ),
@@ -325,8 +324,8 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   _buildInfoRow(
                     AppStrings.readingProgress,
                     AppStrings.pageIndicator(
-                      _manga.lastReadPage,
-                      _manga.pageCount,
+                      manga.lastReadPage,
+                      manga.pageCount,
                     ),
                     textColor,
                     subtitleColor,
@@ -334,8 +333,8 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.lastRead,
-                    _manga.lastReadTime != null
-                        ? _formatTime(_manga.lastReadTime!)
+                    manga.lastReadTime != null
+                        ? _formatTime(manga.lastReadTime!)
                         : AppStrings.noData,
                     textColor,
                     subtitleColor,
@@ -343,14 +342,14 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.group,
-                    _manga.groupName,
+                    manga.groupName,
                     textColor,
                     subtitleColor,
                   ),
                   _buildDivider(isDark),
                   _buildInfoRow(
                     AppStrings.path,
-                    _manga.path,
+                    manga.path,
                     textColor,
                     subtitleColor,
                     maxLines: 3,

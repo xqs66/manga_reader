@@ -63,18 +63,15 @@ Future<void> showDirectorySheet(
       ],
     ),
   );
-  if (path != null && controller.localPaths.contains(path)) {
-    await controller.enterMangaDir(path);
-  }
+  if (path != null) await controller.handleDirectorySelected(path);
 }
 
 Future<void> showLanSheet(
   BuildContext context,
   MangasPageController controller,
 ) async {
-  if (controller.state.savedServers.isEmpty) {
-    return controller.openAddServer();
-  }
+  if (!await controller.prepareLanBookshelf()) return;
+  if (!context.mounted) return;
   final server = await showModalBottomSheet<DiscoveredServer>(
     context: context,
     showDragHandle: true,

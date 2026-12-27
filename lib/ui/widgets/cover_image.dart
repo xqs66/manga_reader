@@ -6,9 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:manga_reader/core/extensions/widget_ext.dart';
 import 'package:manga_reader/ui/widgets/cover_loading.dart';
 
-/// Shared by grid cards, group previews and list tiles.
-/// When [url] is non-null, loads via [ExtendedImage.network];
-/// otherwise loads from local [path] via [ExtendedImage.file].
 class CoverImage extends StatelessWidget {
   final String? path;
   final String? url;

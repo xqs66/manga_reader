@@ -38,6 +38,12 @@ abstract class MangaRepository {
   Future<Result<List<Manga>>> getMangasForPath(String path);
   Future<Result<void>> refreshMangasInDir(Directory dir);
 
+  bool hasCachedDirectory(String path);
+  List<Manga> cachedMangas(String path);
+  void replaceCachedMangas(String path, List<Manga> mangas);
+  void shuffleCachedMangas(String path);
+  int cachedMangaCount(String path);
+
   Future<Result<Manga>> mergeMangas(
     List<Manga> mangas,
     Directory output, {

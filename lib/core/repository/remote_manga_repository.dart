@@ -113,6 +113,21 @@ class RemoteMangaRepository implements MangaRepository {
       }, AppStrings.refreshRemoteFailed);
 
   @override
+  bool hasCachedDirectory(String path) => false;
+
+  @override
+  List<Manga> cachedMangas(String path) => const [];
+
+  @override
+  void replaceCachedMangas(String path, List<Manga> mangas) {}
+
+  @override
+  void shuffleCachedMangas(String path) {}
+
+  @override
+  int cachedMangaCount(String path) => 0;
+
+  @override
   Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) {
     _pendingProgress = _pendingProgress.then((_) => _saveProgress(id, lastReadPage));
     return _pendingProgress;

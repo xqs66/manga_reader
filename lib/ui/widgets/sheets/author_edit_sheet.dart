@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
-import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
-import 'package:manga_reader/models/manga_author.dart';
-import 'package:manga_reader/models/result.dart';
+import 'package:manga_reader/ui/widgets/sheets/author_edit_sheet_controller.dart';
 
 class AuthorEditSheet extends StatefulWidget {
   final String mangaId;
@@ -35,119 +32,95 @@ class AuthorEditSheet extends StatefulWidget {
 }
 
 class _AuthorEditSheetState extends State<AuthorEditSheet> {
-  late final TextEditingController _name;
-  List<MangaAuthor> _authors = [];
+  late final String _tag;
+  late final AuthorEditSheetController controller;
 
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.currentName ?? '');
-    _load();
+    _tag = UniqueKey().toString();
+    controller = Get.put(
+      AuthorEditSheetController(
+        mangaId: widget.mangaId,
+        currentName: widget.currentName,
+      ),
+      tag: _tag,
+    );
   }
 
   @override
   void dispose() {
-    _name.dispose();
+    Get.delete<AuthorEditSheetController>(tag: _tag);
     super.dispose();
-  }
-
-  Future<void> _load() async {
-    final result = await metadataRepo.allAuthors();
-    if (result is Ok<List<MangaAuthor>> && mounted) {
-      setState(() => _authors = result.value);
-    }
-  }
-
-  Future<void> _save([String? name]) async {
-    final saved = await metadataRepo.setManualAuthor(
-      widget.mangaId,
-      name ?? _name.text,
-    );
-    if (saved.isOk) {
-      final refreshed = await metadataRepo.refreshLocalCaches();
-      if (refreshed is Err<void>) {
-        if (!mounted) return;
-        Fluttertoast.showToast(msg: refreshed.message);
-        return;
-      }
-    }
-    _finish(saved);
-  }
-
-  Future<void> _restore() async {
-    _finish(await metadataRepo.restoreAutoRecognition(widget.mangaId));
-  }
-
-  void _finish(Result<void> result) {
-    if (!mounted) return;
-    if (result is Err<void>) {
-      Fluttertoast.showToast(msg: result.message);
-      return;
-    }
-    Get.back(result: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const .vertical(top: .circular(16)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              AppStrings.selectAuthor,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
+    return GetBuilder<AuthorEditSheetController>(
+      tag: _tag,
+      id: AuthorEditSheetController.bodyId,
+      builder: (controller) {
+        return Container(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
           ),
-          TextField(
-            controller: _name,
-            decoration: const InputDecoration(
-              hintText: AppStrings.enterAuthorName,
-            ),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const .vertical(top: .circular(16)),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 180,
-            child: ListView(
-              children: [
-                for (final author in _authors)
-                  ListTile(
-                    title: Text(author.name),
-                    onTap: () => _save(author.name),
-                  ),
-              ],
-            ),
-          ),
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton(
-                onPressed: () => _save(''),
-                child: const Text(AppStrings.clearAuthor),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  AppStrings.selectAuthor,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
               ),
-              TextButton(
-                onPressed: _restore,
-                child: const Text(AppStrings.restoreAutoRecognition),
+              TextField(
+                controller: controller.name,
+                decoration: const InputDecoration(
+                  hintText: AppStrings.enterAuthorName,
+                ),
               ),
-              const Spacer(),
-              FilledButton(
-                onPressed: _save,
-                child: const Text(AppStrings.saveChanges),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 180,
+                child: ListView(
+                  children: [
+                    for (final author in controller.authors)
+                      ListTile(
+                        title: Text(author.name),
+                        onTap: () => controller.save(author.name),
+                      ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: () => controller.save(''),
+                    child: const Text(AppStrings.clearAuthor),
+                  ),
+                  TextButton(
+                    onPressed: controller.restore,
+                    child: const Text(AppStrings.restoreAutoRecognition),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () => controller.save(),
+                    child: const Text(AppStrings.saveChanges),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

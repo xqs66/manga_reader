@@ -49,6 +49,18 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
     }
   }
 
+  Future<Result<T>> _guardResult<T>(
+    Future<Result<T>> Function() fn,
+    String errorMsg,
+  ) async {
+    try {
+      return await fn();
+    } catch (e) {
+      LogUtil.e(errorMsg, error: e);
+      return Err(errorMsg, e);
+    }
+  }
+
   @override
   Future<Result<List<Manga>>> loadMangasInDir(Directory dir) =>
       _guard(() => _service.loadMangasInDir(dir), AppStrings.loadMangasFailed);
@@ -68,7 +80,10 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
   @override
   Future<Result<RenamedManga>> renameManga(
     Manga manga, String name, List<LocalImage> images,
-  ) => _service.renameManga(manga, name, images);
+  ) => _guardResult(
+        () => _service.renameManga(manga, name, images),
+        AppStrings.renameLocalFailed,
+      );
 
   @override
   List<LocalImage> getMangaImages(Manga manga) => _service.getMangaImages(manga);
@@ -84,6 +99,28 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
   @override
   Future<Result<void>> refreshMangasInDir(Directory dir) =>
       _guard(() => _service.refreshMangasInDir(dir), AppStrings.refreshFailed);
+
+  @override
+  bool hasCachedDirectory(String path) =>
+      _service.settingPath2Mangas.containsKey(path);
+
+  @override
+  List<Manga> cachedMangas(String path) =>
+      _service.settingPath2Mangas[path] ?? [];
+
+  @override
+  void replaceCachedMangas(String path, List<Manga> mangas) {
+    _service.settingPath2Mangas[path] = mangas;
+  }
+
+  @override
+  void shuffleCachedMangas(String path) {
+    _service.settingPath2Mangas[path]?.shuffle();
+  }
+
+  @override
+  int cachedMangaCount(String path) =>
+      _service.settingPath2Mangas[path]?.length ?? 0;
 
   @override
   Future<Result<Manga>> mergeMangas(

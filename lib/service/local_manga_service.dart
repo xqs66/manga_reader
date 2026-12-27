@@ -24,6 +24,7 @@ import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/file_system_entity_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
+import 'package:manga_reader/core/utils/manga_format.dart';
 import 'package:manga_reader/core/utils/zip_reader.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -179,8 +180,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
     }
   }
 
-  bool isZipFile(String path) =>
-      path.endsWith('.zip') || path.endsWith('.cbz') || path.endsWith('.epub');
+  bool isZipFile(String path) => isMangaArchive(path);
 
   Directory _archiveCacheDir(String archivePath) => Directory(
         join(

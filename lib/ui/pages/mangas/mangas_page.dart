@@ -12,8 +12,6 @@ import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/models/manga.dart';
-import 'package:manga_reader/models/category_works_args.dart';
-import 'package:manga_reader/routes/routes.dart';
 import 'package:manga_reader/ui/widgets/sheets/filter_sheet.dart';
 import 'package:manga_reader/ui/layout/grid/components/manga_grid_view.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
@@ -23,7 +21,6 @@ import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_state.dart';
 import 'package:manga_reader/routes/app_route_observer.dart';
 import 'package:manga_reader/ui/pages/mangas/components/shelf_sheets.dart';
-import 'package:manga_reader/ui/pages/more/manage/add_directory.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/dialogs/common_dialog.dart';
@@ -270,7 +267,7 @@ class MangasPage extends StatefulWidget
             mainAxisSize: .min,
             children: [
               FilledButton.icon(
-                onPressed: pickMangaDirectory,
+                onPressed: controller.handleAddDirectory,
                 icon: const Icon(Icons.create_new_folder_outlined),
                 label: const Text(AppStrings.addPath),
               ),
@@ -371,7 +368,7 @@ class MangasPage extends StatefulWidget
               trailing: const Text('›'),
               onTap: () {
                 Get.back();
-                Get.toNamed(Routes.authors, arguments: state.currentPath);
+                controller.openAuthors();
               },
             ),
             ListTile(
@@ -379,7 +376,7 @@ class MangasPage extends StatefulWidget
               trailing: const Text('›'),
               onTap: () {
                 Get.back();
-                Get.toNamed(Routes.tags, arguments: state.currentPath);
+                controller.openTags();
               },
             ),
           ],
@@ -555,14 +552,7 @@ class MangasPage extends StatefulWidget
       selecting: state.isSelectMode,
       onAuthorTap: state.isRemotePath || manga.metadata?.author == null
           ? null
-          : () => Get.toNamed(
-                Routes.categoryWorks,
-                arguments: CategoryWorksArgs(
-                  parentPath: state.currentPath,
-                  authorId: manga.metadata!.author!.id,
-                  title: manga.metadata!.author!.name,
-                ),
-              ),
+          : () => controller.handleOpenAuthor(manga),
       onTagTap: state.isRemotePath
           ? null
           : (tag) => controller.filterByTag(tag),
@@ -606,14 +596,7 @@ class MangasPage extends StatefulWidget
           selecting: isSelect,
           onAuthorTap: state.isRemotePath || manga.metadata?.author == null
               ? null
-              : () => Get.toNamed(
-                    Routes.categoryWorks,
-                    arguments: CategoryWorksArgs(
-                      parentPath: state.currentPath,
-                      authorId: manga.metadata!.author!.id,
-                      title: manga.metadata!.author!.name,
-                    ),
-                  ),
+              : () => controller.handleOpenAuthor(manga),
           onTap: () => isSelect
               ? controller.handleSelectManga(manga)
               : controller.handleMangaCardTap(manga),

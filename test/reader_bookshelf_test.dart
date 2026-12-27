@@ -100,6 +100,32 @@ class _Repository extends Fake implements MangaRepository {
     savedIds.add(id);
     savedPages.add(lastReadPage);
   }
+
+  @override
+  bool hasCachedDirectory(String path) =>
+      localMangaService.settingPath2Mangas.containsKey(path);
+
+  @override
+  List<Manga> cachedMangas(String path) =>
+      localMangaService.settingPath2Mangas[path] ?? [];
+
+  @override
+  void replaceCachedMangas(String path, List<Manga> mangas) {
+    localMangaService.settingPath2Mangas[path] = mangas;
+  }
+
+  @override
+  void shuffleCachedMangas(String path) {
+    localMangaService.settingPath2Mangas[path]?.shuffle();
+  }
+
+  @override
+  int cachedMangaCount(String path) =>
+      localMangaService.settingPath2Mangas[path]?.length ?? 0;
+
+  @override
+  Future<Result<void>> refreshMangasInDir(Directory dir) async =>
+      const Ok(null);
 }
 
 Manga _book(String title, int pages, int year) => Manga(
