@@ -9,18 +9,22 @@ import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/service/local_manga_service.dart';
 import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
+import 'package:manga_reader/ui/widgets/dialogs/rename_manga_dialog.dart';
 import 'package:manga_reader/ui/widgets/sheets/author_edit_sheet.dart';
 import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
+import 'package:path/path.dart' as p;
 
 class MangaInfoSheet extends StatefulWidget {
   final Manga manga;
   final bool readOnly;
+  final Future<Result<Manga>> Function(String name)? onRename;
 
   const MangaInfoSheet({
     super.key,
     required this.manga,
     this.readOnly = false,
+    this.onRename,
   });
 
   @override
@@ -38,11 +42,25 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
   }
 
   Future<void> _reload() async {
+    final id = _manga.id;
     final attached = await metadataRepo.attachMetadata([_manga]);
-    if (!mounted) return;
+    if (!mounted || _manga.id != id) return;
     final value = attached.okValue;
     if (value == null || value.isEmpty) return;
     setState(() => _manga = value.first);
+  }
+
+  Future<void> _editOriginalName() async {
+    final renamed = await showDialog<Manga>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => RenameMangaDialog(
+        title: _manga.title,
+        suffix: localMangaService.isZipFile(_manga.path) ? p.extension(_manga.path) : '',
+        onRename: widget.onRename!,
+      ),
+    );
+    if (mounted && renamed != null) setState(() => _manga = renamed);
   }
 
   Future<void> _afterEdit() async {
@@ -180,9 +198,25 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                     textColor,
                     subtitleColor,
                     maxLines: 0,
-                    trailing: GestureDetector(
-                      onTap: () => FileUtil.copyMangaName(_manga.title),
-                      child: Icon(Icons.copy_rounded, size: 18, color: subtitleColor),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!widget.readOnly && widget.onRename != null)
+                          _buildNameAction(
+                            tooltip: AppStrings.renameManga,
+                            onPressed: _editOriginalName,
+                            icon: Icons.edit_outlined,
+                            color: subtitleColor,
+                          ),
+                        if (!widget.readOnly && widget.onRename != null)
+                          const SizedBox(width: 8),
+                        _buildNameAction(
+                          tooltip: AppStrings.copy,
+                          onPressed: () => FileUtil.copyMangaName(_manga.title),
+                          icon: Icons.copy_rounded,
+                          color: subtitleColor,
+                        ),
+                      ],
                     ),
                   ),
                   if (_manga.metadata?.matchedRuleName != null) ...[
@@ -230,6 +264,26 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
 
   Widget _buildDivider(bool isDark) {
     return Divider(height: 1, color: isDark ? Colors.white12 : Colors.black12);
+  }
+
+  Widget _buildNameAction({
+    required String tooltip,
+    required VoidCallback onPressed,
+    required IconData icon,
+    required Color color,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(28, 28),
+      ),
+      icon: Icon(icon, size: 18, color: color),
+    );
   }
 
   Widget _buildInfoRow(

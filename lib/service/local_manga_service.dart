@@ -10,6 +10,7 @@ import 'package:xml/xml.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get_rx/get_rx.dart';
 import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
+import 'package:manga_reader/core/repository/manga_repository.dart' show RenamedManga;
 import 'package:manga_reader/database/dao/manga_dao.dart';
 import 'package:manga_reader/database/database.dart';
 import 'package:manga_reader/service/metadata_sync_service.dart';
@@ -25,15 +26,24 @@ import 'package:manga_reader/core/extensions/file_system_entity_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/core/utils/zip_reader.dart';
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/manga.dart';
 import '../models/manga_deletion.dart';
 import '../models/manga_id.dart';
 import '../core/utils/log_util.dart';
 
+part 'manga_rename.dart';
+
 LocalMangaService localMangaService = LocalMangaService();
 
 class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
+  LocalMangaService({File? renameJournal}) : _renameJournal = renameJournal;
+
+  final File? _renameJournal;
+  Completer<void>? _renameInProgress;
+  int _activeScans = 0;
+
   @override
   List<ServiceLifeCircleBean> get initDependencies => [
         pathService,
@@ -45,6 +55,7 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
 
   @override
   Future<void> doInit() async {
+    await recoverPendingRename();
     await loadMangasInLocalSettingPaths();
   }
 
@@ -62,6 +73,18 @@ class LocalMangaService with ServiceBeanMixin implements ServiceLifeCircleBean {
   /// 0 (default) = all at once (for startup where no UI is rendered).
   /// >0 = batched with event-loop yields between batches (for refresh with UI visible).
   Future<List<Manga>> loadMangasInDir(Directory dir, {int concurrency = 0}) async {
+    while (_renameInProgress != null) {
+      await _renameInProgress!.future;
+    }
+    _activeScans++;
+    try {
+      return await _scanDirectory(dir, concurrency);
+    } finally {
+      _activeScans--;
+    }
+  }
+
+  Future<List<Manga>> _scanDirectory(Directory dir, int concurrency) async {
     final entities = (await dir.list().toList())
         .where((e) => e is Directory || (e is File && isZipFile(e.path)))
         .toList();

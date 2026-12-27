@@ -82,12 +82,16 @@ class _AuthorEditSheetState extends State<AuthorEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Container(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
         top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const .vertical(top: .circular(16)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -160,14 +160,14 @@ class CategoryWorksPageController
     update([appBarId, bodyId]);
   }
 
-  void handleMangaTap(Manga manga) {
+  Future<void> handleMangaTap(Manga manga) async {
     if (state.isSelectMode) {
       handleSelectManga(manga);
       return;
     }
     final startIndex =
         readSetting.continueFromLastRead.value ? manga.lastReadPage : 0;
-    Get.toNamed(
+    await Get.toNamed(
       Routes.reader,
       arguments: ReadInfo(
         mangaInfo: manga,
@@ -175,6 +175,7 @@ class CategoryWorksPageController
         lastReadIndex: startIndex,
       ),
     );
+    if (!isClosed) await reload();
   }
 
   Future<void> editSelectedTags() async {

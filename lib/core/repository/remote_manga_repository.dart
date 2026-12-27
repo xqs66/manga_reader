@@ -74,6 +74,11 @@ class RemoteMangaRepository implements MangaRepository {
   }
 
   @override
+  Future<Result<RenamedManga>> renameManga(
+    Manga manga, String name, List<LocalImage> images,
+  ) async => _unsupported(AppStrings.renameManga);
+
+  @override
   List<LocalImage> getMangaImages(Manga manga) {
     return List.generate(manga.pageCount, (i) => LocalImage(
           url: '${_client.baseUrl}/api/v1/mangas/${manga.id.value}/pages/$i',

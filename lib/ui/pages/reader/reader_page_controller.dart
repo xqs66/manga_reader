@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/repository/manga_repository.dart';
+import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/result.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -442,6 +443,27 @@ class ReaderPageController extends GetxController {
     toggleMenuOpen();
   }
 
+  Future<Result<Manga>> renameManga(String name) async {
+    final info = state.readInfo;
+    if (info.repo != null) {
+      return Err(AppStrings.remoteUnsupported(AppStrings.renameManga));
+    }
+    if (_exiting || info.images.isEmpty) return const Err(AppStrings.renameBusy);
+
+    final repo = Get.find<MangaRepository>();
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      await repo.updateMangaReadProgress(info.mangaInfo.id, state.currentIndex);
+    }
+    final result = await repo.renameManga(info.mangaInfo, name, info.images);
+    if (result is Err<RenamedManga>) return Err(result.message, result.error);
+    final renamed = result.okValue!;
+    info.mangaInfo = renamed.manga;
+    info.images = renamed.images;
+    if (!_exiting) update([pageId]);
+    return Ok(renamed.manga);
+  }
+
   void handleOpenMangaInfo() {
     Get.bottomSheet(
       ClipRRect(
@@ -452,6 +474,7 @@ class ReaderPageController extends GetxController {
         child: MangaInfoSheet(
           manga: state.readInfo.mangaInfo,
           readOnly: state.readInfo.repo != null,
+          onRename: renameManga,
         ),
       ),
     );

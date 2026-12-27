@@ -377,6 +377,14 @@ class AppStrings {
   static const showAuthor = '显示作者';
   static const showListTags = '列表模式显示标签';
   static const originalName = '原始名称';
+  static const renameManga = '修改原始名称';
+  static const renameFileHint = '将同时重命名本地文件，扩展名保持不变。';
+  static const renameFolderHint = '将同时重命名本地漫画文件夹。';
+  static const invalidMangaName = r'请填写有效名称，不能包含 \ / : * ? " < > | 或以句点结尾';
+  static const mangaNameTaken = '该名称已被文件或书架记录占用，请换一个名称';
+  static const renameBusy = '正在操作书架，请稍后重试';
+  static const renameRecoveryFailed = '上次重命名未完成，请检查目录和存储权限后重启应用';
+  static const renameLocalFailed = '重命名失败，请检查文件和存储权限';
   static const parsedTitle = '书名';
   static const recognitionSource = '识别来源';
   static const circle = '社团';

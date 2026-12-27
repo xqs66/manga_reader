@@ -59,6 +59,7 @@ class _Storage extends StorageService {
 
 class _Repository extends Fake implements MangaRepository {
   final savedPages = <int>[];
+  final savedIds = <MangaId>[];
   late final remote = Completer<Result<List<Manga>>>();
 
   @override
@@ -87,7 +88,16 @@ class _Repository extends Fake implements MangaRepository {
   ) async => const Ok(null);
 
   @override
+  Future<Result<RenamedManga>> renameManga(
+    Manga manga, String name, List<LocalImage> images,
+  ) async => Ok((
+    manga: manga.copyWith(id: MangaId(name), title: name, path: 'shelf/$name'),
+    images: [for (final image in images) LocalImage(path: '$name/${image.path}')],
+  ));
+
+  @override
   Future<void> updateMangaReadProgress(MangaId id, int lastReadPage) async {
+    savedIds.add(id);
     savedPages.add(lastReadPage);
   }
 }
@@ -411,6 +421,36 @@ void main() {
       );
     },
   );
+
+  testWidgets('renaming while reading keeps the page and saves to the new ID', (tester) async {
+    readSetting.readingMode.value = ReadingMode.singleLTR;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: const Scaffold(),
+        getPages: [GetPage(name: '/reader', page: () => const ReaderPage())],
+      ),
+    );
+    final book = scanned().first;
+    Get.toNamed('/reader', arguments: ReadInfo(mangaInfo: book, pageCount: 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final reader = Get.find<ReaderPageController>();
+    reader.handleJumpToPage(4);
+    await tester.pump();
+    expect((await reader.renameManga('new')).isOk, isTrue);
+    await tester.pump();
+    expect(repo.savedIds.last, book.id);
+    expect(repo.savedPages.last, 4);
+    expect(reader.state.currentIndex, 4);
+    expect(reader.state.pageController.page, 4);
+    expect(reader.state.readInfo.images[4].path, 'new/page4.png');
+    reader.handleJumpToPage(6);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(repo.savedIds.last, const MangaId('new'));
+    expect(repo.savedPages.last, 6);
+  });
 
   testWidgets('switching layouts keeps the current spread and page', (
     tester,

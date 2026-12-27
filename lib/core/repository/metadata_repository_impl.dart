@@ -351,12 +351,26 @@ class MetadataRepositoryImpl
     AppStrings.saveRecognitionFailed,
   );
 
+  Future<void> recognizeRenamedManga(String id, String title) async {
+    final rules = (await listRules()).okValue;
+    if (rules == null) throw StateError(AppStrings.saveRecognitionFailed);
+    final result = await authorRecognitionService.match(title, rules);
+    await _applyRecognition(
+      mangaId: id,
+      result: result,
+      overwriteAutomatic: true,
+      fillBlanksOnly: false,
+      refreshManualTitle: true,
+    );
+  }
+
   Future<bool> _applyRecognition({
     required String mangaId,
     required RecognitionResult result,
     required bool overwriteAutomatic,
     required bool fillBlanksOnly,
     bool restoreManual = false,
+    bool refreshManualTitle = false,
   }) async {
     if (result.error != null) throw StateError(result.error!);
     var wroteAuthor = false;
@@ -364,7 +378,17 @@ class MetadataRepositoryImpl
       final record = await MangaDao.getManga(mangaId);
       if (record == null) throw StateError(AppStrings.mangaMissingRecord);
       final source = _sourceOf(record.authorSource);
-      if (source == AuthorSource.manual && !restoreManual) return;
+      if (source == AuthorSource.manual && !restoreManual) {
+        if (refreshManualTitle) {
+          await MangaDao.updateManga(MangaCompanion(
+            id: Value(mangaId),
+            parsedTitle: Value(result.matched ? _cleanTitle(result.title) : null),
+            circle: Value(result.matched ? _cleanTitle(result.circle) : null),
+            matchedRuleId: Value(result.ruleId),
+          ));
+        }
+        return;
+      }
 
       final existingAuthor = await AuthorDao.getLinksForMangaIds([mangaId]);
       final hasAuthor = existingAuthor.isNotEmpty;

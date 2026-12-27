@@ -3,6 +3,29 @@ import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/database/database.dart';
 
 class MangaDao {
+  /// The caller owns the transaction, including recognition and cover updates.
+  static Future<void> changePath({
+    required String oldId,
+    required String newId,
+    required String parentPath,
+    required String title,
+  }) async {
+    final changed = await (appDb.update(appDb.manga)
+          ..where((row) => row.id.equals(oldId)))
+        .write(MangaCompanion(
+          id: Value(newId),
+          parentPath: Value(parentPath),
+          title: Value(title),
+        ));
+    if (changed != 1) throw StateError('Missing manga during rename');
+    await (appDb.update(appDb.mangaTags)
+          ..where((row) => row.mangaId.equals(oldId)))
+        .write(MangaTagsCompanion(mangaId: Value(newId)));
+    await (appDb.update(appDb.mangaAuthors)
+          ..where((row) => row.mangaId.equals(oldId)))
+        .write(MangaAuthorsCompanion(mangaId: Value(newId)));
+  }
+
   static Future<int> insertManga(MangaCompanion mangaCompanion) {
     return appDb.into(appDb.manga).insertOnConflictUpdate(mangaCompanion);
   }

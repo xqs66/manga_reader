@@ -66,6 +66,11 @@ class MangaRepositoryImpl with ServiceBeanMixin implements MangaRepository, Serv
       _guard(() => _service.loadManga(dirOfManga), AppStrings.loadMangasFailed);
 
   @override
+  Future<Result<RenamedManga>> renameManga(
+    Manga manga, String name, List<LocalImage> images,
+  ) => _service.renameManga(manga, name, images);
+
+  @override
   List<LocalImage> getMangaImages(Manga manga) => _service.getMangaImages(manga);
 
   @override

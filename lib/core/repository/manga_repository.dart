@@ -5,6 +5,8 @@ import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_id.dart';
 
+typedef RenamedManga = ({Manga manga, List<LocalImage> images});
+
 class GroupInfo {
   final String name;
   final bool isExpanded;
@@ -25,6 +27,10 @@ abstract class MangaRepository {
 
   Future<Result<Manga>> loadManga(Directory dirOfManga);
   Future<Result<Manga?>> tryLoadManga(Directory dirOfManga);
+
+  Future<Result<RenamedManga>> renameManga(
+    Manga manga, String name, List<LocalImage> images,
+  );
 
   List<LocalImage> getMangaImages(Manga manga);
   Future<List<LocalImage>> getMangaImagesAsync(Manga manga);
