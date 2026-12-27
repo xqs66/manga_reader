@@ -20,13 +20,44 @@ class MangaInfoSheet extends StatefulWidget {
   final Manga manga;
   final bool readOnly;
   final Future<Result<Manga>> Function(String name)? onRename;
+  final ValueChanged<MangaTag>? onTagTap;
 
   const MangaInfoSheet({
     super.key,
     required this.manga,
     this.readOnly = false,
     this.onRename,
+    this.onTagTap,
   });
+
+  static Future<void> show({
+    required Manga manga,
+    bool readOnly = false,
+    Future<Result<Manga>> Function(String name)? onRename,
+    ValueChanged<MangaTag>? onTagTap,
+  }) {
+    return showModalBottomSheet<void>(
+      context: Get.overlayContext!,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ClipRRect(
+          borderRadius: const .only(
+            topLeft: .circular(16),
+            topRight: .circular(16),
+          ),
+          child: MangaInfoSheet(
+            manga: manga,
+            readOnly: readOnly,
+            onRename: onRename,
+            onTagTap: onTagTap,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   State<MangaInfoSheet> createState() => _MangaInfoSheetState();
@@ -206,6 +237,7 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                               : MangaInfoTags(
                                   tags: tags,
                                   overflowColor: subtitleColor,
+                                  onTagTap: widget.onTagTap,
                                 ),
                         ),
                         if (!widget.readOnly) ...[

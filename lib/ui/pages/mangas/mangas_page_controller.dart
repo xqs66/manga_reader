@@ -36,6 +36,7 @@ import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/ui/widgets/dialogs/loading_dialog.dart';
 import 'package:manga_reader/ui/widgets/dialogs/merge_progress_dialog.dart';
+import 'package:manga_reader/ui/widgets/manga_info_sheet.dart';
 import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 
 class MangasPageController
@@ -728,6 +729,49 @@ class MangasPageController
       state.selectedMangaIds.assignAll(list.map((e) => e.id));
     }
     update([appBarId, bodyId]);
+  }
+
+  Future<void> handleOpenMangaInfo(Manga manga) async {
+    var current = manga;
+    MangaTag? tappedTag;
+    await MangaInfoSheet.show(
+      manga: current,
+      readOnly: state.isRemotePath,
+      onRename: state.isRemotePath
+          ? null
+          : (name) async {
+              final result = await renameManga(current, name);
+              final renamed = result.okValue;
+              if (renamed != null) current = renamed;
+              return result;
+            },
+      onTagTap: state.isRemotePath
+          ? null
+          : (tag) {
+              tappedTag = tag;
+              Get.back();
+            },
+    );
+    final tag = tappedTag;
+    if (tag != null) filterByTag(tag);
+  }
+
+  Future<Result<Manga>> renameManga(Manga manga, String name) async {
+    if (state.isRemotePath) {
+      return Err(AppStrings.remoteUnsupported(AppStrings.renameManga));
+    }
+    final images = await _repo.getMangaImagesAsync(manga);
+    if (images.isEmpty) return const Err(AppStrings.renameBusy);
+    final result = await _repo.renameManga(manga, name, images);
+    if (result is Err<RenamedManga>) return Err(result.message, result.error);
+    final renamed = result.okValue!.manga;
+    final index = state.mangas.indexWhere((item) => item.id == manga.id);
+    if (index >= 0) {
+      state.mangas[index] = renamed;
+      _mangaIndices.clear();
+      _applySort();
+    }
+    return Ok(renamed);
   }
 
   void handleMangaCardTap(Manga manga) {

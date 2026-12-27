@@ -13,6 +13,7 @@ import 'package:manga_reader/ui/layout/list/components/manga_list_tags.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_tile_card.dart';
 import 'package:manga_reader/ui/layout/list/components/manga_list_view.dart';
 import 'package:manga_reader/ui/layout/list/components/selected_item_decoration.dart';
+import 'package:manga_reader/ui/widgets/cover_image.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
 
 final tags = List.generate(
@@ -179,4 +180,34 @@ void main() {
       }
     },
   );
+
+  testWidgets('tagged rows keep gaps between title, tags and footer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 360,
+              height: UiConfig.mangaListCardHeight,
+              child: MangaListTileCard(manga: manga),
+            ),
+          ),
+        ),
+      ),
+    );
+    final card = tester.getRect(find.byType(MangaListTileCard));
+    expect(card.height, UiConfig.mangaListCardHeight);
+    final title = tester.getRect(find.text('Title'));
+    final tags = tester.getRect(find.byType(MangaListTags));
+    final footer = tester.getRect(find.text('123P'));
+    expect(tags.top - title.bottom, greaterThanOrEqualTo(8));
+    expect(footer.top - tags.bottom, greaterThanOrEqualTo(8));
+    final cover = tester.getRect(find.byType(CoverImage));
+    expect(cover.height, card.height - 24);
+    expect(cover.top, title.top);
+    expect(cover.bottom, greaterThanOrEqualTo(footer.bottom));
+  });
 }

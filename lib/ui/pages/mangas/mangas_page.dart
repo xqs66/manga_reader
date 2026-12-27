@@ -619,6 +619,8 @@ class MangasPage extends StatefulWidget
               : controller.handleMangaCardTap(manga),
           onLongPress:
               isSelect ? null : () => controller.handleLongPressManga(manga),
+          onInfoTap:
+              isSelect ? null : () => controller.handleOpenMangaInfo(manga),
         ),
         if (selected)
           Positioned(

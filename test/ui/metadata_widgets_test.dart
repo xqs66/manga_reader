@@ -249,6 +249,49 @@ void main() {
     expect(find.byType(TagPickerSheet), findsOneWidget);
   });
 
+  testWidgets('info tag chips report the same tap as list tags', (
+    tester,
+  ) async {
+    MangaTag? tapped;
+    final tags = [
+      const MangaTag(id: 3, name: '日常', color: 0xFF1D9BF0),
+      const MangaTag(id: 8, name: '校园', color: 0xFF0F9D58),
+    ];
+    final book = Manga(
+      id: const MangaId('tagged-tap'),
+      path: '/books/标签书',
+      title: '标签书',
+      size: 1,
+      lastReadPage: 0,
+      pageCount: 3,
+      groupName: '默认分组',
+      cover: const LocalImage(path: 'cover.jpg'),
+      metadata: MangaMetadata(tags: tags),
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              height: 720,
+              child: MangaInfoSheet(
+                manga: book,
+                readOnly: true,
+                onTagTap: (tag) => tapped = tag,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日常'));
+    expect(tapped?.id, 3);
+    await tester.tap(find.text('校园'));
+    expect(tapped?.id, 8);
+  });
+
   testWidgets('creating a tag keeps unsaved picker checks', (tester) async {
     await MangaDao.insertManga(
       MangaCompanion.insert(

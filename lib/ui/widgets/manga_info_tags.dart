@@ -4,10 +4,16 @@ import 'package:manga_reader/models/manga_tag.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
 
 class MangaInfoTags extends StatelessWidget {
-  const MangaInfoTags({super.key, required this.tags, this.overflowColor});
+  const MangaInfoTags({
+    super.key,
+    required this.tags,
+    this.overflowColor,
+    this.onTagTap,
+  });
 
   final List<MangaTag> tags;
   final Color? overflowColor;
+  final ValueChanged<MangaTag>? onTagTap;
 
   static const _gap = 6.0;
   static const _height = TagChip.defaultHeight;
@@ -116,7 +122,12 @@ class MangaInfoTags extends StatelessWidget {
                   height: _height,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: TagChip(tag: chip.tag),
+                    child: TagChip(
+                      tag: chip.tag,
+                      onTap: onTagTap == null
+                          ? null
+                          : () => onTagTap!(chip.tag),
+                    ),
                   ),
                 ),
               if (overflow != null) overflow,

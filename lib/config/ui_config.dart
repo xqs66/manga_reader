@@ -61,9 +61,9 @@ class UiConfig {
   static const double gridCardPadding = 16;
 
   ///manga card list tile
-  static const double mangaListCardHeight = 100;
+  static const double mangaListCardHeight = 112;
   static const double mangaListCardPadding = 0;
-  static const double mangaListItemExtent = 108;
+  static const double mangaListItemExtent = 120;
   static const TextStyle listTileSubtitleStyle = TextStyle(
     color: mute,
     fontSize: 12,

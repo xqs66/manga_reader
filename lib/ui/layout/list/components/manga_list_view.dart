@@ -47,7 +47,7 @@ class MangaListView extends ListLayout {
     );
   }
 
-  // The cover is taller than the title, two compact tag rows and footer.
+  // Default type fits the title, two compact tag rows, gaps and footer.
   // Larger accessibility fonts can exceed that space, so let those rows grow.
   @override
   double? itemExtentFor(BuildContext context) =>

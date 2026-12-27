@@ -32,8 +32,10 @@ class MangaListTileCard extends StatelessWidget {
     this.selecting = false,
   });
 
-  static const _coverW = 54.0;
-  static const _coverH = 76.0;
+  static const _vPad = 12.0;
+  static const _coverH = UiConfig.mangaListCardHeight - _vPad * 2;
+  static const _coverW = _coverH * 54 / 76;
+  static const _sectionGap = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +55,7 @@ class MangaListTileCard extends StatelessWidget {
               minHeight: UiConfig.mangaListCardHeight,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: _vPad),
               child: Row(
                 crossAxisAlignment: .start,
                 children: [
@@ -92,14 +94,17 @@ class MangaListTileCard extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: _coverH),
       child: Column(
         crossAxisAlignment: .stretch,
-        mainAxisAlignment: .spaceBetween,
+        mainAxisAlignment: showTagRow ? .start : .spaceBetween,
         children: [
           _buildTitle(maxLines: showTagRow ? 1 : 2),
-          if (showTagRow)
+          if (showTagRow) ...[
+            const SizedBox(height: _sectionGap),
             MangaListTags(
               tags: manga.metadata!.tags,
               onTap: selecting ? (_) => onTap?.call() : onTagTap,
             ),
+            const SizedBox(height: _sectionGap),
+          ],
           _buildInfoFooter(context),
         ],
       ),

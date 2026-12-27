@@ -2,6 +2,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/core/enums/sort_mode.dart';
+import 'package:manga_reader/core/repository/manga_repository.dart';
 import 'package:manga_reader/core/repository/metadata_repository.dart';
 import 'package:manga_reader/core/repository/metadata_repository_impl.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
@@ -14,6 +15,7 @@ import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/settings/read_setting.dart';
 import 'package:manga_reader/ui/layout/manga_list_layout/manga_list_layout_controller.dart';
 import 'package:manga_reader/ui/pages/metadata/category_works_page_state.dart';
+import 'package:manga_reader/ui/widgets/manga_info_sheet.dart';
 import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 
 class CategoryWorksPageController
@@ -158,6 +160,29 @@ class CategoryWorksPageController
         ..addAll(list.map((e) => e.id));
     }
     update([appBarId, bodyId]);
+  }
+
+  Future<void> handleOpenMangaInfo(Manga manga) async {
+    var current = manga;
+    await MangaInfoSheet.show(
+      manga: current,
+      onRename: (name) async {
+        final result = await renameManga(current, name);
+        final renamed = result.okValue;
+        if (renamed != null) current = renamed;
+        return result;
+      },
+    );
+    if (!isClosed) await reload();
+  }
+
+  Future<Result<Manga>> renameManga(Manga manga, String name) async {
+    final repo = Get.find<MangaRepository>();
+    final images = await repo.getMangaImagesAsync(manga);
+    if (images.isEmpty) return const Err(AppStrings.renameBusy);
+    final result = await repo.renameManga(manga, name, images);
+    if (result is Err<RenamedManga>) return Err(result.message, result.error);
+    return Ok(result.okValue!.manga);
   }
 
   Future<void> handleMangaTap(Manga manga) async {

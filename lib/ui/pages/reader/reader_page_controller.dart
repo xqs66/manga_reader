@@ -472,25 +472,10 @@ class ReaderPageController extends GetxController {
   }
 
   void handleOpenMangaInfo() {
-    showModalBottomSheet(
-      context: Get.overlayContext!,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: ClipRRect(
-          borderRadius: const .only(
-            topLeft: .circular(16),
-            topRight: .circular(16),
-          ),
-          child: MangaInfoSheet(
-            manga: state.readInfo.mangaInfo,
-            readOnly: state.readInfo.repo != null,
-            onRename: renameManga,
-          ),
-        ),
-      ),
+    MangaInfoSheet.show(
+      manga: state.readInfo.mangaInfo,
+      readOnly: state.readInfo.repo != null,
+      onRename: renameManga,
     );
     toggleMenuOpen();
   }

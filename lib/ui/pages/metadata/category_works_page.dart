@@ -176,6 +176,9 @@ class CategoryWorksPage extends StatelessWidget
           onLongPress: state.isSelectMode
               ? null
               : () => controller.handleLongPressManga(manga),
+          onInfoTap: state.isSelectMode
+              ? null
+              : () => controller.handleOpenMangaInfo(manga),
           onAuthorTap: manga.metadata?.author == null
               ? null
               : () => Get.toNamed(

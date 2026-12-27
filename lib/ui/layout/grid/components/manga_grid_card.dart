@@ -4,6 +4,7 @@ import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
+import 'package:manga_reader/ui/widgets/app_icon.dart';
 import 'package:manga_reader/ui/widgets/cover_image.dart';
 
 class MangaGridCard extends StatelessWidget {
@@ -12,6 +13,7 @@ class MangaGridCard extends StatelessWidget {
   final GestureTapCallback? onTap;
   final GestureLongPressCallback? onLongPress;
   final VoidCallback? onAuthorTap;
+  final VoidCallback? onInfoTap;
   final bool selecting;
 
   const MangaGridCard({
@@ -21,6 +23,7 @@ class MangaGridCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onAuthorTap,
+    this.onInfoTap,
     this.selecting = false,
   });
 
@@ -64,6 +67,7 @@ class MangaGridCard extends StatelessWidget {
                         height: h,
                       ),
                       _pageBadge(),
+                      if (!selecting && onInfoTap != null) _infoButton(),
                       _titleOverlay(h, title),
                     ],
                   ),
@@ -83,11 +87,7 @@ class MangaGridCard extends StatelessWidget {
                       manga.authorName ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: mute,
-                        height: 1.2,
-                      ),
+                      style: TextStyle(fontSize: 12, color: mute, height: 1.2),
                     ),
                   ),
                 ),
@@ -113,6 +113,30 @@ class MangaGridCard extends StatelessWidget {
     } catch (_) {
       return false;
     }
+  }
+
+  Widget _infoButton() {
+    return Positioned(
+      top: 6,
+      right: 6,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onInfoTap,
+        child: Tooltip(
+          message: AppStrings.mangaInfo,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Color(0x990F1419),
+              shape: BoxShape.circle,
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(4),
+              child: AppIcon(AppIcons.info, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _pageBadge() {
