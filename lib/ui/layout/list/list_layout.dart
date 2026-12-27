@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 /// [ListView.builder] scrolling.
 abstract class ListLayout extends StatelessWidget {
   final ScrollController? scrollController;
-  final double? itemExtent;
 
-  const ListLayout({super.key, this.scrollController, this.itemExtent});
+  const ListLayout({super.key, this.scrollController});
 
   int get itemCount;
+
+  double? itemExtentFor(BuildContext context) => null;
 
   Widget buildItem(BuildContext context, int index);
 
@@ -20,8 +21,8 @@ abstract class ListLayout extends StatelessWidget {
       controller: scrollController,
       padding: const .fromLTRB(16, 4, 16, 18),
       itemCount: itemCount,
-      itemExtent: itemExtent,
-      itemBuilder: (context, index) => buildItem(context, index),
+      itemExtent: itemExtentFor(context),
+      itemBuilder: buildItem,
     );
   }
 }

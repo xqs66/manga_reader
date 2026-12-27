@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:manga_reader/ui/layout/grid/components/grid_cover_image.dart';
-import 'package:manga_reader/ui/layout/grid/components/grid_cover_loading.dart';
+import 'package:manga_reader/ui/widgets/cover_image.dart';
+import 'package:manga_reader/ui/widgets/cover_loading.dart';
 import 'package:manga_reader/ui/widgets/loading_widget.dart';
 
 class _TestPhysics extends ScrollPhysics {
@@ -31,36 +31,130 @@ class _TestPhysics extends ScrollPhysics {
 void main() {
   tearDown(() => imageCache.clear());
 
+  testWidgets('missing covers preserve the list column width', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Row(
+          children: [CoverImage(width: 54, height: 76, listTile: true)],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(CoverImage)), const Size(54, 76));
+  });
+
+  for (final size in [20.0, 24.0]) {
+    testWidgets(
+      '$size dp wave dots match the original animation throughout a cycle',
+      (tester) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              children: [
+                RepaintBoundary(
+                  key: const ValueKey('original'),
+                  child: LoadingWidget(width: 100, height: 140, size: size),
+                ),
+                RepaintBoundary(
+                  child: CoverLoading(width: 100, height: 140, size: size),
+                ),
+              ],
+            ),
+          ),
+        );
+        final original = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('original')),
+        );
+        for (var frame = 0; frame <= 12; frame++) {
+          final reference = original.toImageSync();
+          await expectLater(
+            find.byType(CoverLoading),
+            matchesReferenceImage(reference),
+            reason: 'frame $frame',
+          );
+          reference.dispose();
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      },
+    );
+  }
+
   testWidgets(
-    'grid wave dots match the original animation throughout a cycle',
+    'list defers uncached covers during fast drags even with zero velocity',
     (tester) async {
+      final deferred = ValueNotifier(true);
+      final scroll = ScrollController();
+      addTearDown(deferred.dispose);
+      addTearDown(scroll.dispose);
       await tester.pumpWidget(
-        const Directionality(
-          textDirection: TextDirection.ltr,
-          child: Row(
-            children: [
-              RepaintBoundary(
-                key: ValueKey('original'),
-                child: LoadingWidget(width: 100, height: 140, size: 20),
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              height: 300,
+              child: ListView.builder(
+                controller: scroll,
+                physics: _TestPhysics(deferred),
+                cacheExtent: 500,
+                itemExtent: 100,
+                itemCount: 10,
+                itemBuilder: (_, i) => CoverImage(
+                  key: ValueKey(i),
+                  listTile: true,
+                  path: '$i.jpg',
+                  width: 54,
+                  height: 76,
+                ),
               ),
-              RepaintBoundary(child: GridCoverLoading(width: 100, height: 140)),
-            ],
+            ),
           ),
         ),
       );
-      final original = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(const ValueKey('original')),
+      final images = find.byType(ExtendedImage, skipOffstage: false);
+      final drag = scroll.position.drag(
+        DragStartDetails(globalPosition: Offset.zero),
+        () {},
       );
-      for (var frame = 0; frame <= 12; frame++) {
-        final reference = original.toImageSync();
-        await expectLater(
-          find.byType(GridCoverLoading),
-          matchesReferenceImage(reference),
-          reason: 'frame $frame',
+      deferred.value = false;
+      for (var i = 0; i < 4; i++) {
+        drag.update(
+          DragUpdateDetails(
+            globalPosition: Offset.zero,
+            delta: const Offset(0, -100),
+            primaryDelta: -100,
+          ),
         );
-        reference.dispose();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 16));
       }
+      expect(images, findsNothing);
+      expect(scroll.offset, 400);
+      for (var i = 0; i < 10; i++) {
+        final provider = ExtendedImage.file(
+          File('$i.jpg'),
+          cacheWidth: 162,
+        ).image;
+        final key = await provider.obtainKey(ImageConfiguration.empty);
+        imageCache.putIfAbsent(
+          key,
+          () => OneFrameImageStreamCompleter(Completer<ImageInfo>().future),
+        );
+      }
+      // Holding the thumb still should resume work even before lifting it.
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(images, findsNWidgets(2));
+      for (final i in [4, 5]) {
+        expect(
+          find.descendant(of: find.byKey(ValueKey(i)), matching: images),
+          findsOneWidget,
+        );
+      }
+      drag.cancel();
+      await tester.pump();
+      expect(images, findsNWidgets(4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     },
   );
 
@@ -82,7 +176,7 @@ void main() {
                 cacheExtent: 500,
                 itemExtent: 100,
                 itemCount: 10,
-                itemBuilder: (_, i) => GridCoverImage(
+                itemBuilder: (_, i) => CoverImage(
                   key: ValueKey(i),
                   path: '$i.jpg',
                   width: 100,
@@ -98,10 +192,7 @@ void main() {
       scroll.jumpTo(400);
       await tester.pump();
       expect(images, findsNothing);
-      expect(
-        find.byType(GridCoverLoading, skipOffstage: false),
-        findsNWidgets(10),
-      );
+      expect(find.byType(CoverLoading, skipOffstage: false), findsNWidgets(10));
 
       // Supply streams after the misses are queued so no real files are read.
       for (var i = 0; i < 10; i++) {
@@ -156,7 +247,7 @@ void main() {
       MaterialApp(
         home: ListView(
           children: const [
-            GridCoverImage(path: 'cover.jpg', width: 100, height: 140),
+            CoverImage(path: 'cover.jpg', width: 100, height: 140),
           ],
         ),
       ),
@@ -167,7 +258,7 @@ void main() {
     expect(raw.fit, BoxFit.cover);
     expect(find.byType(FadeIn), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byType(GridCoverLoading), findsNothing);
+    expect(find.byType(CoverLoading), findsNothing);
   });
 
   testWidgets('network covers keep the loading animation and fade in', (
@@ -187,7 +278,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Center(
-          child: GridCoverImage(
+          child: CoverImage(
             url: url,
             width: 100,
             height: 140,
@@ -196,13 +287,13 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(GridCoverLoading), findsOneWidget);
+    expect(find.byType(CoverLoading), findsOneWidget);
     expect(tester.binding.transientCallbackCount, greaterThan(0));
 
     final image = await tester.runAsync(() => createTestImage());
     pending.complete(ImageInfo(image: image!));
     await tester.pump();
-    expect(find.byType(GridCoverLoading), findsNothing);
+    expect(find.byType(CoverLoading), findsNothing);
     expect(find.byType(ExtendedRawImage), findsOneWidget);
     expect(find.byType(FadeIn), findsOneWidget);
     await tester.pumpAndSettle();
@@ -227,12 +318,12 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Center(
-          child: GridCoverImage(path: 'broken.jpg', width: 100, height: 140),
+          child: CoverImage(path: 'broken.jpg', width: 100, height: 140),
         ),
       ),
     );
-    expect(tester.getSize(find.byType(GridCoverImage)), const Size(100, 140));
-    expect(find.byType(GridCoverLoading), findsOneWidget);
+    expect(tester.getSize(find.byType(CoverImage)), const Size(100, 140));
+    expect(find.byType(CoverLoading), findsOneWidget);
 
     pending.completeError(const FormatException('invalid image'));
     await tester.pump();

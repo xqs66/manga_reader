@@ -1,18 +1,14 @@
-import 'dart:io';
-
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
-import 'package:manga_reader/core/extensions/widget_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
 import 'package:manga_reader/models/local_image.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/manga_tag.dart';
 import 'package:manga_reader/settings/metadata_setting.dart';
-import 'package:manga_reader/ui/widgets/loading_widget.dart';
-import 'package:manga_reader/ui/widgets/tag_chip.dart';
+import 'package:manga_reader/ui/layout/list/components/manga_list_tags.dart';
+import 'package:manga_reader/ui/widgets/cover_image.dart';
 
 class MangaListTileCard extends StatelessWidget {
   final Manga manga;
@@ -77,51 +73,17 @@ class MangaListTileCard extends StatelessWidget {
     if (!buildCover) {
       return const SizedBox(width: _coverW, height: _coverH);
     }
-    final child = cover.isRemote
-        ? ExtendedImage.network(
-            cover.url!,
-            headers: cover.headers,
-            fit: BoxFit.cover,
-            width: _coverW,
-            height: _coverH,
-            cacheWidth: 162,
-            clearMemoryCacheIfFailed: true,
-            loadStateChanged: (state) {
-              switch (state.extendedImageLoadState) {
-                case LoadState.loading:
-                  return const LoadingWidget(width: _coverW, height: _coverH);
-                case LoadState.completed:
-                  return ExtendedRawImage(
-                    image: state.extendedImageInfo?.image,
-                    fit: BoxFit.cover,
-                  ).fadeIn();
-                case LoadState.failed:
-                  return const Icon(Icons.broken_image_rounded);
-              }
-            },
-          )
-        : ExtendedImage.file(
-            File(cover.path!),
-            fit: BoxFit.cover,
-            width: _coverW,
-            height: _coverH,
-            cacheWidth: 162,
-            clearMemoryCacheIfFailed: true,
-            loadStateChanged: (state) {
-              switch (state.extendedImageLoadState) {
-                case LoadState.loading:
-                  return const LoadingWidget(width: _coverW, height: _coverH);
-                case LoadState.completed:
-                  return ExtendedRawImage(
-                    image: state.extendedImageInfo?.image,
-                    fit: BoxFit.cover,
-                  ).fadeIn();
-                case LoadState.failed:
-                  return const Icon(Icons.broken_image_rounded);
-              }
-            },
-          );
-    return ClipRRect(borderRadius: BorderRadius.circular(8), child: child);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: CoverImage(
+        listTile: true,
+        path: cover.path,
+        url: cover.url,
+        headers: cover.headers,
+        width: _coverW,
+        height: _coverH,
+      ),
+    );
   }
 
   Widget _buildMangaInfo(BuildContext context) {
@@ -133,7 +95,11 @@ class MangaListTileCard extends StatelessWidget {
         mainAxisAlignment: .spaceBetween,
         children: [
           _buildTitle(maxLines: showTagRow ? 1 : 2),
-          if (showTagRow) _buildTags(),
+          if (showTagRow)
+            MangaListTags(
+              tags: manga.metadata!.tags,
+              onTap: selecting ? (_) => onTap?.call() : onTagTap,
+            ),
           _buildInfoFooter(context),
         ],
       ),
@@ -232,104 +198,4 @@ class MangaListTileCard extends StatelessWidget {
     leading: 0,
     forceStrutHeight: true,
   );
-
-  Widget _buildTags() {
-    final tags = manga.metadata?.tags ?? const <MangaTag>[];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final packed = _packTags(tags, constraints.maxWidth);
-        return Wrap(
-          spacing: _tagSpacing,
-          runSpacing: _tagRunSpacing,
-          children: [
-            for (final tag in packed.visible)
-              TagChip(
-                tag: tag,
-                compact: true,
-                onTap: selecting ? onTap : () => onTagTap?.call(tag),
-              ),
-            if (packed.extra > 0)
-              SizedBox(
-                height: TagChip.compactHeight,
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    '+${packed.extra}',
-                    style: UiConfig.listTileSubtitleStyle,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  ({List<MangaTag> visible, int extra}) _packTags(
-    List<MangaTag> tags,
-    double maxWidth,
-  ) {
-    if (_tagRows(tags, maxWidth, extra: 0) <= _maxTagRows) {
-      return (visible: tags, extra: 0);
-    }
-    for (var count = tags.length - 1; count >= 0; count--) {
-      final extra = tags.length - count;
-      if (_tagRows(tags.take(count).toList(), maxWidth, extra: extra) <=
-          _maxTagRows) {
-        return (visible: tags.take(count).toList(), extra: extra);
-      }
-    }
-    return (visible: const [], extra: tags.length);
-  }
-
-  int _tagRows(List<MangaTag> tags, double maxWidth, {required int extra}) {
-    final widths = [
-      for (final tag in tags) _compactChipWidth(tag.name),
-      if (extra > 0) _extraWidth(extra),
-    ];
-    if (widths.isEmpty) return 0;
-    var rows = 1;
-    var used = 0.0;
-    for (final width in widths) {
-      if (used > 0 && used + _tagSpacing + width > maxWidth) {
-        rows++;
-        used = width;
-      } else {
-        used += (used > 0 ? _tagSpacing : 0) + width;
-      }
-    }
-    return rows;
-  }
-
-  double _compactChipWidth(String name) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: name,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: .w600,
-          height: 1,
-        ),
-      ),
-      textDirection: .ltr,
-      maxLines: 1,
-    )..layout();
-    return painter.width + 14;
-  }
-
-  double _extraWidth(int extra) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: '+$extra',
-        style: UiConfig.listTileSubtitleStyle,
-      ),
-      textDirection: .ltr,
-      maxLines: 1,
-    )..layout();
-    return painter.width;
-  }
-
-  static const _tagSpacing = 4.0;
-  static const _tagRunSpacing = 4.0;
-  static const _maxTagRows = 2;
 }

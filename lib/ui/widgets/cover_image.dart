@@ -4,22 +4,21 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:manga_reader/core/extensions/widget_ext.dart';
-import 'package:manga_reader/ui/layout/grid/components/grid_cover_loading.dart';
+import 'package:manga_reader/ui/widgets/cover_loading.dart';
 
-/// Shared cover-image widget used by both [MangaGridCard] and
-/// [GroupGridCard] preview cells.
-///
+/// Shared by grid cards, group previews and list tiles.
 /// When [url] is non-null, loads via [ExtendedImage.network];
 /// otherwise loads from local [path] via [ExtendedImage.file].
-class GridCoverImage extends StatelessWidget {
+class CoverImage extends StatelessWidget {
   final String? path;
   final String? url;
   final Map<String, String>? headers;
   final double width;
   final double height;
   final Widget? placeholder;
+  final bool listTile;
 
-  const GridCoverImage({
+  const CoverImage({
     super.key,
     this.path,
     this.url,
@@ -27,11 +26,12 @@ class GridCoverImage extends StatelessWidget {
     required this.width,
     required this.height,
     this.placeholder,
+    this.listTile = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cacheWidth = (width * 2.8).ceil();
+    final cacheWidth = (width * (listTile ? 3 : 2.8)).ceil();
     final ExtendedImage image;
     if (url != null) {
       image = ExtendedImage.network(
@@ -45,7 +45,8 @@ class GridCoverImage extends StatelessWidget {
         loadStateChanged: _buildLoadState,
       );
     } else if (path == null || path!.isEmpty) {
-      return placeholder ?? Container(color: Colors.grey.shade800);
+      return placeholder ??
+          Container(width: width, height: height, color: Colors.grey.shade800);
     } else {
       image = ExtendedImage.file(
         File(path!),
@@ -62,20 +63,25 @@ class GridCoverImage extends StatelessWidget {
     return _QueuedCover(
       key: ValueKey((position, image.image)),
       position: position,
+      listTile: listTile,
       image: image,
     );
   }
 
   Widget _buildLoadState(ExtendedImageState state) {
     return switch (state.extendedImageLoadState) {
-      LoadState.loading => GridCoverLoading(width: width, height: height),
+      LoadState.loading => CoverLoading(
+        width: width,
+        height: height,
+        size: listTile ? 24 : 20,
+      ),
       LoadState.completed => ExtendedRawImage(
         image: state.extendedImageInfo?.image,
         fit: BoxFit.cover,
       ).fadeIn(),
-      LoadState.failed => const Icon(
+      LoadState.failed => Icon(
         Icons.broken_image_rounded,
-        color: Colors.grey,
+        color: listTile ? null : Colors.grey,
       ),
     };
   }
@@ -85,10 +91,12 @@ class _QueuedCover extends StatefulWidget {
   const _QueuedCover({
     required super.key,
     required this.position,
+    required this.listTile,
     required this.image,
   });
 
   final ScrollPosition position;
+  final bool listTile;
   final ExtendedImage image;
 
   @override
@@ -97,12 +105,15 @@ class _QueuedCover extends StatefulWidget {
 
 class _QueuedCoverState extends State<_QueuedCover> {
   static final _queues = Expando<_CoverQueue>();
-  late final _queue = _queues[widget.position] ??= _CoverQueue();
+  late final _CoverQueue _queue;
   bool _ready = false;
 
   @override
   void initState() {
     super.initState();
+    _queue = _queues[widget.position] ??= _CoverQueue(
+      widget.listTile ? widget.position : null,
+    );
     // ExtendedResizeImage's key includes the decode size. Both file and
     // network providers resolve it synchronously, without starting I/O.
     var synchronous = true;
@@ -139,15 +150,25 @@ class _QueuedCoverState extends State<_QueuedCover> {
   @override
   Widget build(BuildContext context) => _ready
       ? widget.image
-      : GridCoverLoading(
+      : CoverLoading(
           width: widget.image.width!,
           height: widget.image.height!,
+          size: widget.listTile ? 24 : 20,
         );
 }
 
-// One queue per scroll position. Only queued covers participate in scheduling.
+// The queue and its listener share the lifetime of the scroll position.
 class _CoverQueue {
-  static const _perFrame = 3;
+  _CoverQueue(this._listPosition) {
+    _lastOffset = _listPosition?.pixels ?? 0;
+    _listPosition?.addListener(_schedule);
+  }
+
+  final ScrollPosition? _listPosition;
+  int get _perFrame => _listPosition == null ? 3 : 2;
+  late double _lastOffset;
+  Duration _lastFrame = Duration.zero;
+  Duration _deferUntil = Duration.zero;
   final _pending = <_QueuedCoverState>{};
   bool _scheduled = false;
 
@@ -159,17 +180,39 @@ class _CoverQueue {
   void remove(_QueuedCoverState cover) => _pending.remove(cover);
 
   void _schedule() {
-    if (_scheduled || _pending.isEmpty) return;
+    if (_scheduled) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback(_drain);
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _drain(Duration _) {
+  // Scrollbar drags can report zero activity velocity. Sample the actual
+  // displacement once per frame, including frames with only cached covers.
+  bool _fastDrag(Duration now) {
+    final position = _listPosition;
+    if (position == null) return false;
+    final distance = (position.pixels - _lastOffset).abs();
+    final elapsed = (now - _lastFrame).inMicroseconds.clamp(8000, 50000);
+    _lastOffset = position.pixels;
+    _lastFrame = now;
+    if (!position.isScrollingNotifier.value) {
+      _deferUntil = Duration.zero;
+      return false;
+    }
+    if (distance > 5 * position.viewportDimension * elapsed / 1e6) {
+      _deferUntil = now + const Duration(milliseconds: 48);
+    }
+    return now < _deferUntil;
+  }
+
+  void _drain(Duration now) {
     _scheduled = false;
+    if (_pending.isEmpty && _listPosition?.hasPixels != true) return;
+    final fast = _fastDrag(now);
     if (_pending.isEmpty) return;
     final first = _pending.first;
-    if (!first.widget.position.recommendDeferredLoading(first.context)) {
+    if (!fast &&
+        !first.widget.position.recommendDeferredLoading(first.context)) {
       // Layout has finished, so cached rows above the viewport cannot
       // take the first slots from the covers currently on screen.
       final batch = _pending.where((c) => c._visible).take(_perFrame).toList();
@@ -180,6 +223,6 @@ class _CoverQueue {
         cover._start();
       }
     }
-    _schedule();
+    if (_pending.isNotEmpty) _schedule();
   }
 }

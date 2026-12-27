@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart' show CupertinoScrollbar;
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -10,7 +11,6 @@ import 'package:manga_reader/core/constants/constants.dart';
 import 'package:manga_reader/core/extensions/string_ext.dart';
 import 'package:manga_reader/core/extensions/text_ext.dart';
 import 'package:manga_reader/core/utils/file_util.dart';
-import 'package:manga_reader/core/mixin/scroll_handler.dart';
 import 'package:manga_reader/models/discovered_server.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/models/category_works_args.dart';
@@ -450,21 +450,7 @@ class MangasPage extends StatefulWidget
     if (readSetting.bookshelfLayout.value == BookshelfLayout.grid) {
       return buildMangaGridView();
     }
-    return ScrollWrapper.scrollbar(
-      scrollController: controller.listScrollController,
-      useDelayedStart: true,
-      onStateChanged: () => controller.update([controller.bodyId]),
-      builder: (context, handler) => MangaListView(
-        mangas: displayMangas,
-        scrollController: controller.listScrollController,
-        tileBuilder: (context, index, manga) {
-          final buildCover =
-              !(handler.isScrolling && handler.currentVelocity.abs() > 500);
-          return buildListTile(context, index, manga,
-              buildCover: buildCover);
-        },
-      ),
-    );
+    return _buildList(displayMangas);
   }
 
   // ── Manga/group display ──
@@ -753,22 +739,18 @@ class MangasPage extends StatefulWidget
   Widget _buildMangas(List<Manga> mangas) {
     return readSetting.bookshelfLayout.value == BookshelfLayout.grid
         ? MangaGridView(mangas: mangas, cardBuilder: buildGridCard)
-        : ScrollWrapper.scrollbar(
-            scrollController: controller.listScrollController,
-            useDelayedStart: true,
-            onStateChanged: () => controller.update([controller.bodyId]),
-            builder: (context, handler) => MangaListView(
-              mangas: mangas,
-              scrollController: controller.listScrollController,
-              tileBuilder: (context, index, manga) {
-                final buildCover =
-                    !(handler.isScrolling &&
-                        handler.currentVelocity.abs() > 500);
-                return buildListTile(context, index, manga,
-                    buildCover: buildCover);
-              },
-            ),
-          );
+        : _buildList(mangas);
+  }
+
+  Widget _buildList(List<Manga> mangas) {
+    return CupertinoScrollbar(
+      controller: controller.listScrollController,
+      child: MangaListView(
+        mangas: mangas,
+        scrollController: controller.listScrollController,
+        tileBuilder: buildListTile,
+      ),
+    );
   }
 
   // ── Card / tile builders ──

@@ -15,6 +15,14 @@ class TagChip extends StatelessWidget {
     this.onTap,
   });
 
+  static const compactStyle = TextStyle(
+    fontSize: 10,
+    fontWeight: .w600,
+    height: 1,
+    leadingDistribution: .even,
+  );
+  static const _compactPadding = 6.0;
+  static const compactInsets = (_compactPadding + 1) * 2; // Include the border.
   static const compactHeight = 16.0;
   static const defaultHeight = 22.0;
 
@@ -24,12 +32,12 @@ class TagChip extends StatelessWidget {
     final fg = color.computeLuminance() > 0.55
         ? const Color(0xFF1A1A1A)
         : Colors.white;
-    final fontSize = compact ? 10.0 : 11.0;
+    final style = compact ? compactStyle : compactStyle.copyWith(fontSize: 11);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         height: compact ? compactHeight : defaultHeight,
-        padding: .symmetric(horizontal: compact ? 6 : 8),
+        padding: .symmetric(horizontal: compact ? _compactPadding : 8),
         decoration: BoxDecoration(
           color: selected ? color : color.withValues(alpha: 0.18),
           borderRadius: .circular(999),
@@ -42,15 +50,13 @@ class TagChip extends StatelessWidget {
             offset: const Offset(0, 0.5),
             child: Text(
               tag.name,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: .w600,
-                height: 1,
-                leadingDistribution: .even,
+              maxLines: compact ? 1 : null,
+              overflow: compact ? TextOverflow.ellipsis : null,
+              style: style.copyWith(
                 color: selected ? fg : color.withValues(alpha: 0.95),
               ),
               strutStyle: StrutStyle(
-                fontSize: fontSize,
+                fontSize: style.fontSize,
                 height: 1,
                 leading: 0,
                 forceStrutHeight: true,

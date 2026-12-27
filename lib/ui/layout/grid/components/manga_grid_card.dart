@@ -3,8 +3,8 @@ import 'package:manga_reader/config/ui_config.dart';
 import 'package:manga_reader/core/constants/app_strings.dart';
 import 'package:manga_reader/models/manga.dart';
 import 'package:manga_reader/settings/metadata_setting.dart';
-import 'package:manga_reader/ui/layout/grid/components/grid_cover_image.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
+import 'package:manga_reader/ui/widgets/cover_image.dart';
 
 class MangaGridCard extends StatelessWidget {
   final Manga manga;
@@ -56,7 +56,7 @@ class MangaGridCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      GridCoverImage(
+                      CoverImage(
                         path: manga.cover.path,
                         url: manga.cover.url,
                         headers: manga.cover.headers,

@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// The same 20 dp wave dots as LoadingWidget, painted without rebuilding
+/// The same wave dots as LoadingWidget, painted without rebuilding
 /// three animated widget trees for every cover on every scroll frame.
-class GridCoverLoading extends StatefulWidget {
-  const GridCoverLoading({
+class CoverLoading extends StatefulWidget {
+  const CoverLoading({
     super.key,
     required this.width,
     required this.height,
+    this.size = 20,
   });
 
   final double width;
   final double height;
+  final double size;
 
   @override
-  State<GridCoverLoading> createState() => _GridCoverLoadingState();
+  State<CoverLoading> createState() => _CoverLoadingState();
 }
 
-class _GridCoverLoadingState extends State<GridCoverLoading>
+class _CoverLoadingState extends State<CoverLoading>
     with SingleTickerProviderStateMixin {
   late final _phase = AnimationController(
     vsync: this,
@@ -36,7 +38,7 @@ class _GridCoverLoadingState extends State<GridCoverLoading>
     child: Center(
       child: RepaintBoundary(
         child: CustomPaint(
-          size: const Size.square(20),
+          size: Size.square(widget.size),
           painter: _WaveDotsPainter(_phase, Directionality.of(context)),
         ),
       ),
@@ -54,11 +56,16 @@ class _WaveDotsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // Each dot rises for 38% of the cycle and falls half a cycle later.
+    final radius = size.width / 10;
     for (var i = 0; i < 3; i++) {
       final t = phase.value - (2 - i) * 0.06;
       final lift = (t <= 0.38 ? t / 0.38 : (0.88 - t) / 0.38).clamp(0.0, 1.0);
       final column = direction == TextDirection.ltr ? i : 2 - i;
-      canvas.drawCircle(Offset(2.0 + column * 8, 10 - 2.5 * lift), 2, _paint);
+      canvas.drawCircle(
+        Offset(radius * (1 + 4 * column), size.height * (0.5 - lift / 8)),
+        radius,
+        _paint,
+      );
     }
   }
 

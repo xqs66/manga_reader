@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manga_reader/models/manga.dart';
-import 'package:manga_reader/ui/layout/grid/components/grid_cover_image.dart';
 import 'package:manga_reader/ui/layout/grid/grid_layout.dart';
+import 'package:manga_reader/ui/widgets/cover_image.dart';
 
 class GroupGridCard extends StatelessWidget {
   final String groupName;
@@ -101,7 +101,7 @@ class GroupGridCard extends StatelessWidget {
         width: w,
         height: h,
         child: manga != null
-            ? GridCoverImage(
+            ? CoverImage(
                 path: manga.cover.path,
                 url: manga.cover.url,
                 headers: manga.cover.headers,
