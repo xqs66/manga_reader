@@ -61,7 +61,9 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
       widget.mangaIds,
       tags.map((e) => e.id).toList(),
     );
-    final counts = countsResult is Ok<Map<int, int>> ? countsResult.value : <int, int>{};
+    final counts = countsResult is Ok<Map<int, int>>
+        ? countsResult.value
+        : <int, int>{};
     final total = widget.mangaIds.length;
     setState(() {
       _tags = tags;
@@ -75,8 +77,8 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
         final state = count == 0
             ? _TriState.none
             : count == total
-                ? _TriState.all
-                : _TriState.partial;
+            ? _TriState.all
+            : _TriState.partial;
         _initial[tag.id] = state;
         _current[tag.id] = state;
       }
@@ -137,7 +139,9 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final q = _query.text.trim().toLowerCase();
-    final tags = _tags.where((t) => q.isEmpty || t.name.toLowerCase().contains(q)).toList();
+    final tags = _tags
+        .where((t) => q.isEmpty || t.name.toLowerCase().contains(q))
+        .toList();
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -167,7 +171,10 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
                   onChanged: (_) => setState(() {}),
                 ),
               ),
-              IconButton(onPressed: _createTag, icon: const Icon(Icons.add_rounded)),
+              IconButton(
+                onPressed: _createTag,
+                icon: const Icon(Icons.add_rounded),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -177,44 +184,59 @@ class _TagPickerSheetState extends State<TagPickerSheet> {
               itemBuilder: (_, i) {
                 final tag = tags[i];
                 final state = _current[tag.id] ?? _TriState.none;
-                return ListTile(
-                  onTap: () => _cycle(tag.id),
-                  leading: Icon(
-                    switch (state) {
-                      _TriState.all => Icons.check_box_rounded,
-                      _TriState.partial => Icons.indeterminate_check_box_rounded,
-                      _TriState.none => Icons.check_box_outline_blank_rounded,
-                    },
-                  ),
-                  title: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: Color(tag.color),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(tag.name),
-                    ],
-                  ),
-                  trailing: state == _TriState.partial
-                      ? Text(
-                          AppStrings.tagPartialCount(
-                            _counts[tag.id] ?? 0,
-                            widget.mangaIds.length,
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _cycle(tag.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          Icon(switch (state) {
+                            _TriState.all => Icons.check_box_rounded,
+                            _TriState.partial =>
+                              Icons.indeterminate_check_box_rounded,
+                            _TriState.none =>
+                              Icons.check_box_outline_blank_rounded,
+                          }),
+                          const SizedBox(width: 16),
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: Color(tag.color),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        )
-                      : null,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tag.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (state == _TriState.partial)
+                            Text(
+                              AppStrings.tagPartialCount(
+                                _counts[tag.id] ?? 0,
+                                widget.mangaIds.length,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 );
               },
             ),
           ),
           Row(
             children: [
-              TextButton(onPressed: Get.back, child: const Text(AppStrings.cancel)),
+              TextButton(
+                onPressed: Get.back,
+                child: const Text(AppStrings.cancel),
+              ),
               const Spacer(),
               FilledButton(
                 onPressed: _saving ? null : _save,

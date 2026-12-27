@@ -344,6 +344,8 @@ class AppStrings {
   static const categoryBrowse = '分类浏览';
   static const authors = '作者';
   static const tags = '标签';
+  static const noTagsYet = '暂未添加标签';
+  static String tagOverflowCount(int count) => '+$count';
   static const category = '分类';
   static const filter = '筛选';
   static const browseByAuthor = '按作者浏览';

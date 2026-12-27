@@ -50,8 +50,8 @@ class TagChip extends StatelessWidget {
             offset: const Offset(0, 0.5),
             child: Text(
               tag.name,
-              maxLines: compact ? 1 : null,
-              overflow: compact ? TextOverflow.ellipsis : null,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: style.copyWith(
                 color: selected ? fg : color.withValues(alpha: 0.95),
               ),

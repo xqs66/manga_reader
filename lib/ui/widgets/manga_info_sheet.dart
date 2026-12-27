@@ -11,6 +11,7 @@ import 'package:manga_reader/settings/metadata_setting.dart';
 import 'package:manga_reader/ui/pages/mangas/mangas_page_controller.dart';
 import 'package:manga_reader/ui/widgets/dialogs/rename_manga_dialog.dart';
 import 'package:manga_reader/ui/widgets/sheets/author_edit_sheet.dart';
+import 'package:manga_reader/ui/widgets/manga_info_tags.dart';
 import 'package:manga_reader/ui/widgets/sheets/tag_picker_sheet.dart';
 import 'package:manga_reader/ui/widgets/tag_chip.dart';
 import 'package:path/path.dart' as p;
@@ -56,7 +57,9 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
       barrierDismissible: false,
       builder: (_) => RenameMangaDialog(
         title: _manga.title,
-        suffix: localMangaService.isZipFile(_manga.path) ? p.extension(_manga.path) : '',
+        suffix: localMangaService.isZipFile(_manga.path)
+            ? p.extension(_manga.path)
+            : '',
         onRename: widget.onRename!,
       ),
     );
@@ -77,13 +80,19 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
     final typeName = _manga.path.endsWith('.epub')
         ? AppStrings.epubType
         : localMangaService.isZipFile(_manga.path)
-            ? AppStrings.zipType
-            : AppStrings.folderType;
+        ? AppStrings.zipType
+        : AppStrings.folderType;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? const Color(0xFFE0E0E0) : const Color(0xFF1A1A1A);
-    final subtitleColor = isDark ? const Color(0xFF9E9E9E) : const Color(0xFF757575);
+    final textColor = isDark
+        ? const Color(0xFFE0E0E0)
+        : const Color(0xFF1A1A1A);
+    final subtitleColor = isDark
+        ? const Color(0xFF9E9E9E)
+        : const Color(0xFF757575);
     final bgColor = Theme.of(context).scaffoldBackgroundColor;
-    final title = _manga.displayTitle(showOriginalName: metadataSetting.showOriginalName);
+    final title = _manga.displayTitle(
+      showOriginalName: metadataSetting.showOriginalName,
+    );
     final tags = _manga.metadata?.tags ?? const <MangaTag>[];
     final circle = _manga.metadata?.circle;
 
@@ -110,23 +119,13 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.mangaInfo,
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
-                        ),
-                      ),
-                      if (!widget.readOnly)
-                        TextButton(
-                          onPressed: () async {
-                            final changed = await TagPickerSheet.show([_manga.id.value]);
-                            if (changed) await _afterEdit();
-                          },
-                          child: const Text(AppStrings.edit),
-                        ),
-                    ],
+                  Text(
+                    AppStrings.mangaInfo,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: textColor,
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -136,7 +135,14 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: textColor)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   _buildInfoRow(
                     AppStrings.authors,
@@ -158,7 +164,12 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                   ),
                   if (circle != null && circle.isNotEmpty) ...[
                     _buildDivider(isDark),
-                    _buildInfoRow(AppStrings.circle, circle, textColor, subtitleColor),
+                    _buildInfoRow(
+                      AppStrings.circle,
+                      circle,
+                      textColor,
+                      subtitleColor,
+                    ),
                   ],
                   _buildDivider(isDark),
                   Padding(
@@ -168,26 +179,55 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                       children: [
                         SizedBox(
                           width: 72,
-                          child: Text(AppStrings.tags, style: TextStyle(fontSize: 14, color: subtitleColor)),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              AppStrings.tags,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: subtitleColor,
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final tag in tags) TagChip(tag: tag),
-                              if (!widget.readOnly)
-                                GestureDetector(
-                                  onTap: () async {
-                                    final changed = await TagPickerSheet.show([_manga.id.value]);
-                                    if (changed) await _afterEdit();
-                                  },
-                                  child: const Text('[+]'),
+                          child: tags.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    AppStrings.noTagsYet,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: subtitleColor,
+                                    ),
+                                  ),
+                                )
+                              : MangaInfoTags(
+                                  tags: tags,
+                                  overflowColor: subtitleColor,
                                 ),
-                            ],
-                          ),
                         ),
+                        if (!widget.readOnly) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () async {
+                              final changed = await TagPickerSheet.show([
+                                _manga.id.value,
+                              ]);
+                              if (changed) await _afterEdit();
+                            },
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              minimumSize: const Size(0, TagChip.defaultHeight),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: const Text(AppStrings.edit),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -229,19 +269,60 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                     ),
                   ],
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.type, typeName, textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.type,
+                    typeName,
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.pageCount, AppStrings.pageCountLabel(_manga.pageCount), textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.pageCount,
+                    AppStrings.pageCountLabel(_manga.pageCount),
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.size, FileUtil.formatFileSize(_manga.size), textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.size,
+                    FileUtil.formatFileSize(_manga.size),
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.readingProgress, AppStrings.pageIndicator(_manga.lastReadPage, _manga.pageCount), textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.readingProgress,
+                    AppStrings.pageIndicator(
+                      _manga.lastReadPage,
+                      _manga.pageCount,
+                    ),
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.lastRead, _manga.lastReadTime != null ? _formatTime(_manga.lastReadTime!) : AppStrings.noData, textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.lastRead,
+                    _manga.lastReadTime != null
+                        ? _formatTime(_manga.lastReadTime!)
+                        : AppStrings.noData,
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.group, _manga.groupName, textColor, subtitleColor),
+                  _buildInfoRow(
+                    AppStrings.group,
+                    _manga.groupName,
+                    textColor,
+                    subtitleColor,
+                  ),
                   _buildDivider(isDark),
-                  _buildInfoRow(AppStrings.path, _manga.path, textColor, subtitleColor, maxLines: 3),
+                  _buildInfoRow(
+                    AppStrings.path,
+                    _manga.path,
+                    textColor,
+                    subtitleColor,
+                    maxLines: 3,
+                  ),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -300,11 +381,16 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
-          crossAxisAlignment: maxLines != 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          crossAxisAlignment: maxLines != 1
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             SizedBox(
               width: 72,
-              child: Text(label, style: TextStyle(fontSize: 14, color: subtitleColor)),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 14, color: subtitleColor),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -313,7 +399,9 @@ class _MangaInfoSheetState extends State<MangaInfoSheet> {
                 style: TextStyle(fontSize: 14, color: textColor),
                 maxLines: maxLines == 0 ? null : maxLines,
                 softWrap: maxLines != 1,
-                overflow: maxLines == 1 ? TextOverflow.ellipsis : TextOverflow.clip,
+                overflow: maxLines == 1
+                    ? TextOverflow.ellipsis
+                    : TextOverflow.clip,
               ),
             ),
             if (trailing != null) const SizedBox(width: 8),
